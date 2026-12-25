@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><title>模擬器</title>
-<meta name="claude:search" content="A gallery of four realistic 3D browser simulators: chopping wood, wiping plates in a kitchen, sewing on an old machine, and slipping clear covers onto books. Each opens from a picture. 砍柴、擦盤子、縫衣服、裝書套 解壓小遊戲。">
+<meta name="claude:search" content="A gallery of ten realistic 3D browser simulators: chopping wood, wiping plates, sewing, covering books, a wing chun dummy, beating a paper figure, giving injections, wiping foam off windows, pulling tissues, and stamping papers. Each opens from a picture. 砍柴、擦盤子、縫衣服、裝書套、木人樁、打小人、打針、擦玻璃、抽衛生紙、蓋章 解壓小遊戲。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark}
@@ -26,10 +26,14 @@ a:focus-visible,button:focus-visible{outline:3px solid #ffc56b;outline-offset:-3
 <article><a class="pic" href="#book" aria-label="玩裝書套"><img src="img/book.jpg" alt="裝書套的實際畫面" width="1200" height="750"></a><div class="bar"><h2>裝書套</h2></div></article>
 <article><a class="pic" href="#dummy" aria-label="玩木人樁"><img src="img/dummy.jpg" alt="木人樁的實際畫面" width="1200" height="750"></a><div class="bar"><h2>木人樁</h2></div></article>
 <article><a class="pic" href="#foe" aria-label="玩打小人"><img src="img/foe.jpg" alt="打小人的實際畫面" width="1200" height="750"></a><div class="bar"><h2>打小人</h2></div></article>
+<article><a class="pic" href="#inject" aria-label="玩打針"><img src="img/inject.jpg" alt="打針的實際畫面" width="1200" height="750"></a><div class="bar"><h2>打針</h2></div></article>
+<article><a class="pic" href="#glass" aria-label="玩擦玻璃"><img src="img/glass.jpg" alt="擦玻璃的實際畫面" width="1200" height="750"></a><div class="bar"><h2>擦玻璃</h2></div></article>
+<article><a class="pic" href="#tissue" aria-label="玩抽衛生紙"><img src="img/tissue.jpg" alt="抽衛生紙的實際畫面" width="1200" height="750"></a><div class="bar"><h2>抽衛生紙</h2></div></article>
+<article><a class="pic" href="#stamp" aria-label="玩蓋章"><img src="img/stamp.jpg" alt="蓋章的實際畫面" width="1200" height="750"></a><div class="bar"><h2>蓋章</h2></div></article>
 </main>
 <div id="stage" hidden><button id="back" aria-label="回到清單"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button></div>
 <script>{
-const stage=document.getElementById('stage'),GAMES=['chop','plate','sew','book','dummy','foe'];let from=null;
+const stage=document.getElementById('stage'),GAMES=['chop','plate','sew','book','dummy','foe','inject','glass','tissue','stamp'];let from=null;
 /* the address picks what is open, so the phone's back button returns to the list; closing removes the game and frees the graphics chip */
 const show=()=>{const g=location.hash.slice(1),old=stage.querySelector('iframe');if(old)old.remove();const on=GAMES.includes(g);stage.hidden=!on;document.body.style.overflow=on?'hidden':'';
  if(!on){from?.focus({preventScroll:true});from=null;return}
