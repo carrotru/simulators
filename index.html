@@ -24,10 +24,12 @@ a:focus-visible,button:focus-visible{outline:3px solid #ffc56b;outline-offset:-3
 <article><a class="pic" href="#plate" aria-label="玩擦盤子"><img src="img/plate.jpg" alt="擦盤子的實際畫面" width="1200" height="750"></a><div class="bar"><h2>擦盤子</h2></div></article>
 <article><a class="pic" href="#sew" aria-label="玩縫衣服"><img src="img/sew.jpg" alt="縫衣服的實際畫面" width="1200" height="750"></a><div class="bar"><h2>縫衣服</h2></div></article>
 <article><a class="pic" href="#book" aria-label="玩裝書套"><img src="img/book.jpg" alt="裝書套的實際畫面" width="1200" height="750"></a><div class="bar"><h2>裝書套</h2></div></article>
+<article><a class="pic" href="#dummy" aria-label="玩木人樁"><img src="img/dummy.jpg" alt="木人樁的實際畫面" width="1200" height="750"></a><div class="bar"><h2>木人樁</h2></div></article>
+<article><a class="pic" href="#foe" aria-label="玩打小人"><img src="img/foe.jpg" alt="打小人的實際畫面" width="1200" height="750"></a><div class="bar"><h2>打小人</h2></div></article>
 </main>
 <div id="stage" hidden><button id="back" aria-label="回到清單"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button></div>
 <script>{
-const stage=document.getElementById('stage'),GAMES=['chop','plate','sew','book'];let from=null;
+const stage=document.getElementById('stage'),GAMES=['chop','plate','sew','book','dummy','foe'];let from=null;
 /* the address picks what is open, so the phone's back button returns to the list; closing removes the game and frees the graphics chip */
 const show=()=>{const g=location.hash.slice(1),old=stage.querySelector('iframe');if(old)old.remove();const on=GAMES.includes(g);stage.hidden=!on;document.body.style.overflow=on?'hidden':'';
  if(!on){from?.focus({preventScroll:true});from=null;return}
