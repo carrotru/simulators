@@ -155,10 +155,8 @@ const PEG=[{p:[-.085,2.18,TR*.90],d:[-.135,.035,1],l:.66},{p:[.085,2.06,TR*.90],
  const L=o.l,q=add(lathe([[0,-.10],[.056,-.10],[.056,.0],[.054,.03],[.050,L*.5],[.040,L*.86],[.036,L*.95],[.026,L*.988],[.012,L],[0,L]],40),pegM,0,0,0,i);q.rotation.x=Math.PI/2;const h=add(rbox(.150,.150,.03,.012),dark,0,0,-.012,g);return{g,i,L,rx:0,ry:0,vx:0,vy:0,root:V(...o.p),d}});
 {const l=loft([[.18,.86],[.42,.80],[.62,.66],[.70,.42],[.70,.10]],t=>[mix(.066,.050,t),mix(.066,.050,t),1],60,32);const q=add(l,pegM,0,0,0,dum);q.rotation.y=-Math.PI/2;add(lathe([[0,0],[.050,0],[.052,.02],[.050,.10],[0,.10]],28),pegM,0,.0,.70,dum)}
 
-/* ---- the long pole: only its working end is seen, the grip is behind the viewer ---- */
 const loc=(x,y,z)=>V(x,y,z).applyAxisAngle(UP,yaw);
-const pole=new T.Group();{const g=lathe([[0,0],[.013,0],[.0205,.004],[.0225,.012],...Array.from({length:50},(_,i)=>[.0228+i/49*.012+.0006*Math.sin(i*1.7),.02+i/49*3.4]),[0,3.42]],36),u=g.attributes.uv,p=g.attributes.position;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*.5,p.getY(i)*.45);const m=add(g,M(pegT,{color:new T.Color(.62,.50,.42),envMapIntensity:1.1}),0,0,0,pole);m.rotation.x=Math.PI/2;m.frustumCulled=false;scene.add(pole)}
-const h={st:'guard',t:0,p:V(.16,1.80,1.12),from:V(),e:V(.42,1.34,2.75),rest:[.15,1.78,1.10],grip:[.42,1.34,2.75]};const Zp=V(0,0,1);
+const h={t:9};
 /* loose dust shaken off by a blow */
 const DN=260,dg=new T.BufferGeometry(),dp=new Float32Array(DN*3).fill(-9),da=new Float32Array(DN),dv=Array.from({length:DN},()=>({v:V(),l:0}));dg.setAttribute('position',new T.BufferAttribute(dp,3));dg.setAttribute('a',new T.BufferAttribute(da,1));let di=0;
 {const m=new T.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'attribute float a;varying float k;void main(){k=a;vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=(5.+18.*(1.-a))/-m.z*1.6;}',fragmentShader:'varying float k;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(.95,.84,.66),smoothstep(.5,.0,d)*k*.20);}'});const q=new T.Points(dg,m);q.frustumCulled=false;scene.add(q)}
@@ -167,7 +165,6 @@ const puff=(p,n,w)=>{for(let i=0;i<n;i++){const k=di++%DN;dp.set([p.x+rnd(-.05,.
 /* ---- sound: seasoned timber, loose pegs, the slats answering ---- */
 const tok=(v,f=1,peg=0)=>{if(!AC)return;const t=AC.currentTime,k=rnd(.95,1.06)*f;if(peg){tone(t,640*k,.085,.34*v,.96);tone(t,1130*k,.055,.22*v,.97);tone(t,1890*k,.03,.10*v)}else{tone(t,176*k,.15,.62*v,.82);tone(t,392*k,.10,.36*v,.94);tone(t,705*k,.055,.18*v,.96)}nz(t,.028,'bandpass',peg?2400:1500,900,1.1,.55*v);
   for(let i=0;i<3;i++){const s=t+.045+i*.042+rnd(.018);tone(s,(peg?820:560)*rnd(.9,1.15),.035,.10*v/(i+1),.98);nz(s,.014,'bandpass',2100,1500,2,.09*v/(i+1))}};
-const swish=(v)=>{if(AC)nz(AC.currentTime,.11,'bandpass',500,1700,1.1,.13*v,.06)};
 
 /* ---- what is being aimed at ---- */
 const body={x:0,z:0,vx:0,vz:0};
@@ -175,38 +172,27 @@ function target(r){ /* the closest peg to the line of sight, or else the trunk *
   let best=null;PEG.forEach((q,i)=>{const a=q.root.clone().addScaledVector(q.d,.16),b=q.root.clone().addScaledVector(q.d,q.L*.95),s=V(),e=V(),d=Math.sqrt(r.distanceSqToSegment(a,b,s,e));if(d<.095&&(!best||d<best.d))best={d,peg:i,p:e.clone()}});if(best)return best;
   const c=V();r.closestPointToPoint(V(0,r.origin.y,0),c);const o=V(r.origin.x,0,r.origin.z),dir=V(r.direction.x,0,r.direction.z);const t=-(o.dot(dir))/dir.lengthSq(),y=r.origin.y+r.direction.y*(t-TR/dir.length());const side=V(1,0,0).applyAxisAngle(UP,yaw),w=clamp(o.addScaledVector(dir,t).dot(side),-.13,.13);return trunkAt(w,clamp(y,1.12,2.80))}
 function trunkAt(w,y){if(y>1.86&&y<2.40)w=clamp(w,-.028,.028);const f=V(0,0,1).applyAxisAngle(UP,yaw),s=V(1,0,0).applyAxisAngle(UP,yaw);if(Math.abs(y-1.5)<.17&&Math.abs(yaw)<.5)y=y>1.5?1.70:1.27;return{peg:-1,p:f.multiplyScalar(Math.sqrt(TR*TR-w*w)).addScaledVector(s,w).setY(y)}}
-function aimPole(t){h.tg=t;const s=loc(1,0,0),f=loc(0,0,1);
-  if(t.peg<0){h.out=null;h.to=t.p.clone().addScaledVector(f,.004);h.via=null}
-  else{/* knocked aside to the left, or lifted from below */const lift=t.lift??Math.random()<.4;h.out=lift?V(0,1,0):s.clone().negate();const c=t.p.clone().addScaledVector(h.out,-.070),d=c.clone().sub(loc(...h.grip)).normalize();const room_=Math.max(0,Math.hypot(c.x,c.z)-TR-.05);h.to=c.addScaledVector(d,Math.min(.17,room_));h.via=h.to.clone().addScaledVector(h.out,-.30).addScaledVector(f,.10)}}
-function strike(t,quick=1,pw=1){aimPole(t);h.pw=pw;h.from.copy(h.p);h.st=quick?'cock':'go';h.t=0;if(!quick)swish(pw)}
+/* nothing is drawn doing the hitting: the wood simply takes the blow where it was touched */
+function strike(t,pw=1){h.tg=t;h.pw=pw;h.t=0;if(t.peg>=0){const k=Math.random();h.out=k<.36?loc(-1,0,0):k<.72?loc(1,0,0):V(0,k<.86?1:-1,0)}land()}
 function land(){const t=h.tg,pw=h.pw*rnd(.88,1.1),f=loc(0,0,1);tally();shake=Math.max(shake,.5*pw);navigator.vibrate?.(18);
   if(t.peg<0){body.vx-=f.x*1.35*pw;body.vz-=f.z*1.35*pw;tok(.95*pw,mix(.92,1.12,(t.p.y-1.1)/1.7));puff(t.p,14,pw);PEG.forEach(q=>{q.vx+=rnd(-1.6,1.6)*pw;q.vy+=rnd(-1.6,1.6)*pw});
-    /* a pale scuff where the tip met the wood, which wears away again */const u=(Math.atan2(t.p.x,t.p.z)/6.28318+1)%1,v=t.p.y/H,cx=u*CW,cy=v*CHh;for(let j=-6;j<=6;j++)for(let i=-6;i<=6;i++){const x=((Math.round(cx)+i)%CW+CW)%CW,y=Math.round(cy)+j;if(y<0||y>=CHh)continue;const b=Math.max(0,1-Math.hypot(i/3.2,j/2.9)),k=y*CW+x;chalk[k]=Math.max(chalk[k],Math.min(170,chalk[k]*.8+b*190*pw))}chalkT.needsUpdate=true}
+    /* a pale scuff where it was struck, which wears away again */const u=(Math.atan2(t.p.x,t.p.z)/6.28318+1)%1,v=t.p.y/H,cx=u*CW,cy=v*CHh;for(let j=-6;j<=6;j++)for(let i=-6;i<=6;i++){const x=((Math.round(cx)+i)%CW+CW)%CW,y=Math.round(cy)+j;if(y<0||y>=CHh)continue;const b=Math.max(0,1-Math.hypot(i/3.2,j/2.9)),k=y*CW+x;chalk[k]=Math.max(chalk[k],Math.min(170,chalk[k]*.8+b*190*pw))}chalkT.needsUpdate=true}
   else{const q=PEG[t.peg],lv=clamp(t.p.distanceTo(q.root)/q.L),o=h.out;q.vy+=o.dot(loc(1,0,0))*13*pw*(.6+.5*lv);q.vx-=o.y*11*pw*(.6+.5*lv);body.vx+=o.x*.55*pw;body.vz-=.25*pw;tok(.85*pw,[1.05,1,.9][t.peg],1);puff(t.p,5,pw*.6)}}
-const queue=[];let was=false,held=0,cur=false,gap=0;
+const queue=[];let was=false,held=0,next=.38,gap=0;
 const zone=r=>r.intersectsBox(new T.Box3(V(-.36,.75,-.3),V(.36,3.1,1.0)));
 function update(dt){
-  if(down&&!was){cur=true;if(h.st!=='go'){h.st='draw';h.t=0;h.from.copy(h.p)}held=0}
-  if(down)held+=dt;
-  if(!down&&was&&cur){const t=target(castRay());strike(t,0,held>.32?1.05:1);
-    /* gathered for a moment: it comes out as a run of quick thrusts */if(held>.32&&t.peg<0){const n=2+Math.floor(rnd(1,3));for(let k=1;k<=n;k++)queue.push({d:.25+rnd(.05),w:rnd(-.05,.05),y:clamp(t.p.y+rnd(-.10,.10),1.12,2.8)})}cur=false}
+  h.t+=dt;if(down&&!was){strike(target(castRay()),1);held=0}
+  /* kept down, it goes on being struck, never quite evenly */if(down&&was&&(held+=dt)>next){held=0;next=rnd(.19,.32);strike(target(castRay()),rnd(.8,1.05))}if(!down)next=.38;
   was=down;
-  if(queue.length&&(gap+=dt)>=queue[0].d&&(h.st==='guard'||h.st==='back')){gap=0;const q=queue.shift();strike(q.peg>=0?pegPt(q.peg,q.l):trunkAt(q.w,q.y),1,q.pw||.9)}
+  if(queue.length&&(gap+=dt)>=queue[0].d){gap=0;const q=queue.shift();strike(q.peg>=0?pegPt(q.peg,q.l):trunkAt(q.w,q.y),q.pw||.9)}
   /* springs: the trunk rides on its slats, each peg sits loose in its hole */
   for(let n=0;n<4;n++){const d=dt/4;body.vx+=(-body.x*1150-body.vx*17)*d;body.vz+=(-body.z*820-body.vz*14)*d;body.x+=body.vx*d;body.z+=body.vz*d;for(const q of PEG){q.vx+=(-q.rx*2300-q.vx*22)*d;q.vy+=(-q.ry*2300-q.vy*22)*d;q.rx+=q.vx*d;q.ry+=q.vy*d;const m=.075;if(Math.abs(q.ry)>m){q.ry=Math.sign(q.ry)*m;q.vy*=-.45}if(Math.abs(q.rx)>m*.6){q.rx=Math.sign(q.rx)*m*.6;q.vx*=-.45}}}
   dum.position.set(body.x,0,body.z);dum.rotation.x=body.z*.12;dum.rotation.z=-body.x*.12;for(const q of PEG)q.i.rotation.set(q.rx,q.ry,0);for(const o of slats)o.g.rotation.y=o.s*Math.atan2(body.z,1.2);
   const w=clock.value;
-  {h.t+=dt;const p=h.p,R=loc(h.rest[0]+Math.sin(w*.9)*.008,h.rest[1]+Math.sin(w*1.7)*.010,h.rest[2]);
-    if(h.st==='guard'||h.st==='back'){p.lerp(R,1-Math.exp(-dt*(h.st==='back'?15:12)));if(h.st==='back'&&h.t>.09)h.st='guard'}
-    else if(h.st==='draw')p.lerpVectors(h.from,loc(.17,1.70+Math.sin(w*9)*.002,1.46),sm(0,.16,h.t));
-    else if(h.st==='cock'){const k=sm(0,.095,h.t);p.lerpVectors(h.from,h.via?h.via.clone().addScaledVector(loc(0,0,1),.10):h.to.clone().addScaledVector(loc(.08,-.03,1),.62),k);if(h.t>=.095){h.st='go';h.t=0;h.from.copy(p);swish(h.pw*.8)}}
-    else if(h.st==='go'){const t=clamp(h.t/(h.via?.105:.085)),k=Math.pow(t,1.7);if(h.via){const a=h.from.clone().lerp(h.via,k),b=h.via.clone().lerp(h.to,k);p.copy(a.lerp(b,k))}else p.lerpVectors(h.from,h.to,k);if(t>=1){land();h.st='touch';h.t=0;h.from.copy(p)}}
-    else if(h.st==='touch'){p.copy(h.from);if(h.tg.peg<0){p.x+=body.x*.8;p.z+=body.z*.8}else p.addScaledVector(h.out,.028*sm(0,.04,h.t));if(h.t>.05){h.st='back';h.t=0}}
-    h.e.lerp(loc(h.grip[0],h.grip[1]+(p.y-1.8)*.25,h.grip[2]),1-Math.exp(-dt*18));pole.position.copy(p);pole.quaternion.setFromUnitVectors(Zp,_e.subVectors(h.e,p).normalize())}
   let ch=false;for(let i=0;i<DN;i++){const q=dv[i];if(q.l<=0)continue;ch=true;q.l-=dt*.85;q.v.multiplyScalar(1-dt*2.6);dp[i*3]+=q.v.x*dt;dp[i*3+1]+=(q.v.y-.06)*dt;dp[i*3+2]+=q.v.z*dt;da[i]=Math.max(0,q.l)}if(ch){dg.attributes.position.needsUpdate=dg.attributes.a.needsUpdate=true}
   if((fadeT+=dt)>.5){fadeT=0;let any=0;for(let i=0;i<chalk.length;i++)if(chalk[i]){chalk[i]=Math.max(0,chalk[i]-7);any=1}if(any)chalkT.needsUpdate=true}}
-let fadeT=0;const _e=V();const pegPt=(i,l)=>({peg:i,p:PEG[i].root.clone().addScaledVector(PEG[i].d,PEG[i].L*(l||.62))});
-const info=()=>({q:queue.length,l:h.st,r:'',bz:+body.z.toFixed(3)});
+let fadeT=0;const pegPt=(i,l)=>({peg:i,p:PEG[i].root.clone().addScaledVector(PEG[i].d,PEG[i].L*(l||.62))});
+const info=()=>({q:queue.length,l:h.t<.05?'touch':'-',bz:+body.z.toFixed(3)});
 
 
 /* ---------- hands on: press the thing to work, drag beside it to look from another angle ---------- */
