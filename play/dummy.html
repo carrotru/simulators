@@ -119,43 +119,6 @@ const castRay=()=>{ray.setFromCamera({x:ptr.x,y:ptr.y},cam);return ray.ray};
 const moving=[];const fly=(m,p,q,dur,arc,cb,delay=0)=>moving.push({m,p0:m.position.clone(),q0:m.quaternion.clone(),p1:p,q1:q,dur,arc,cb,t:-delay});
 const flyStep=dt=>{for(let i=moving.length;i--;){const m=moving[i];m.t+=dt;if(m.t<0)continue;const t=clamp(m.t/m.dur),k=t*t*(3-2*t);m.m.position.lerpVectors(m.p0,m.p1,k);m.m.position.y+=Math.sin(t*Math.PI)*m.arc;m.m.quaternion.slerpQuaternions(m.q0,m.q1,sm(.05,.95,t));if(t>=1){moving.splice(i,1);m.cb?.()}}};
 
-/* ================= a fist, grown from smooth shapes, with cloth wraps and a sleeve ================= */
-function net(f,lo,hi,h){ /* surface nets: one vertex per cell the surface passes through */
-  const n=[0,1,2].map(i=>Math.ceil((hi[i]-lo[i])/h)+1),[X,Y,Z]=n,v=new Float32Array(X*Y*Z),id=new Int32Array(X*Y*Z).fill(-1),P=[],I=[],at=(x,y,z)=>x+X*(y+Y*z);
-  for(let z=0;z<Z;z++)for(let y=0;y<Y;y++)for(let x=0;x<X;x++)v[at(x,y,z)]=f(lo[0]+x*h,lo[1]+y*h,lo[2]+z*h);
-  for(let z=0;z<Z-1;z++)for(let y=0;y<Y-1;y++)for(let x=0;x<X-1;x++){let c=0,a=0,b=0,d=0,m=0;for(let k=0;k<8;k++)if(v[at(x+(k&1),y+(k>>1&1),z+(k>>2))]<0)m|=1<<k;if(m===0||m===255)continue;
-    for(let k=0;k<8;k++)for(let e=0;e<3;e++){const q=k|1<<e;if(q===k||(m>>k&1)===(m>>q&1))continue;const A=v[at(x+(k&1),y+(k>>1&1),z+(k>>2))],B=v[at(x+(q&1),y+(q>>1&1),z+(q>>2))],t=A/(A-B);a+=(k&1)+(e===0?t:0);b+=(k>>1&1)+(e===1?t:0);d+=(k>>2)+(e===2?t:0);c++}
-    id[at(x,y,z)]=P.length/3;P.push(lo[0]+(x+a/c)*h,lo[1]+(y+b/c)*h,lo[2]+(z+d/c)*h)}
-  for(let z=1;z<Z-1;z++)for(let y=1;y<Y-1;y++)for(let x=1;x<X-1;x++){const s=v[at(x,y,z)]<0;const Q=(a,b,c,d,o)=>{if(a<0||b<0||c<0||d<0)return;s?I.push(a,b,c,a,c,d):I.push(a,c,b,a,d,c)};
-    if(s!==v[at(x+1,y,z)]<0)Q(id[at(x,y-1,z-1)],id[at(x,y,z-1)],id[at(x,y,z)],id[at(x,y-1,z)]);if(s!==v[at(x,y+1,z)]<0)Q(id[at(x-1,y,z-1)],id[at(x-1,y,z)],id[at(x,y,z)],id[at(x,y,z-1)]);if(s!==v[at(x,y,z+1)]<0)Q(id[at(x-1,y-1,z)],id[at(x,y-1,z)],id[at(x,y,z)],id[at(x-1,y,z)])}
-  const N=[],U=[],e=h*.6;for(let i=0;i<P.length;i+=3){const[x,y,z]=[P[i],P[i+1],P[i+2]];const g=V(f(x+e,y,z)-f(x-e,y,z),f(x,y+e,z)-f(x,y-e,z),f(x,y,z+e)-f(x,y,z-e)).normalize();N.push(g.x,g.y,g.z);U.push((Math.abs(g.x)>.6?z:x)*5,(Math.abs(g.y)>.6?z:y)*5)}
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);return g}
-const smin=(a,b,k)=>{const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*.25};
-const cap=(x,y,z,a,b,r,q=r)=>{const bx=b[0]-a[0],by=b[1]-a[1],bz=b[2]-a[2],px=x-a[0],py=y-a[1],pz=z-a[2],t=clamp((px*bx+py*by+pz*bz)/(bx*bx+by*by+bz*bz));return Math.hypot(px-bx*t,py-by*t,pz-bz*t)-mix(r,q,t)};
-/* right fist: knuckles towards -z, thumb side up, back of the hand towards +x */
-const FING=[[.053,.0205,0],[.017,.0218,-.006],[-.019,.0208,-.002],[-.052,.0182,.007]];
-const palmF=(x,y,z)=>{const qx=Math.abs(x-.012)-.012,qy=Math.abs(y)-.044,qz=Math.abs(z-.005)-.042;let d=Math.hypot(Math.max(qx,0),Math.max(qy,0),Math.max(qz,0))+Math.min(Math.max(qx,qy,qz),0)-.026;
-  d=smin(d,cap(x,y*.86,z,[.006,0,.05],[.004,0,.16],.040,.041),.04);for(const[fy,r,o]of FING)d=smin(d,Math.hypot(x-.034,y-fy,z+.066-o)-r*1.02,.016);return d};
-const handF=(x,y,z)=>{let f=9;for(const[fy,r,o]of FING){const k=[.034,fy,-.066+o],p=[-.040,fy*.97,-.084+o],q=[-.060,fy*.93,-.030+o],t=[-.026,fy*.9,-.012+o];let d=smin(cap(x,y,z,k,p,r*1.02,r*.98),cap(x,y,z,p,q,r*.98,r*.9),.010);d=smin(d,cap(x,y,z,q,t,r*.88,r*.8),.008);f=smin(f,d,.0045)}
-  let th=smin(cap(x,y,z,[.004,.050,.040],[-.040,.074,.004],.026,.0225),cap(x,y,z,[-.040,.074,.004],[-.068,.050,-.046],.0225,.0185),.012);th=smin(th,cap(x,y,z,[-.068,.050,-.046],[-.066,.022,-.074],.0185,.0165),.008);
-  return smin(smin(palmF(x,y,z),f,.014),th,.012)};
-const skinT=bake(1024,`void surf(vec2 u,out vec3 c,out float h,out float r,out float m){vec3 v=vor(u*70.+fbm(u*30.,vec2(30))*1.5,vec2(70));float f=fbm(u*5.,vec2(5)),g=fbm(u*40.,vec2(40));c=mix(vec3(.50,.27,.175),vec3(.66,.42,.30),f*.7+g*.3);c=mix(c,vec3(.58,.24,.17),smoothstep(.5,.75,fbm(u*3.+.3,vec2(3)))*.4);h=smoothstep(.0,.25,v.y-v.x)*.5+g*.35;r=.50+.14*g;m=0.;}`,.45);
-const skinM=M(skinT,{envMapIntensity:.8});
-const fistG=net(handF,[-.10,-.085,-.12],[.075,.112,.19],.0046);
-{const p=fistG.attributes.position,c=[];for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);let kn=0;for(const[fy,,o]of FING){kn=Math.max(kn,1-Math.hypot(x-.040,y-fy,z+.084-o)/.030,1-Math.hypot(x+.050,y-fy,z+.098-o)/.024)}kn=clamp(kn);let gap=0;for(let k=0;k<3;k++)gap=Math.max(gap,1-Math.abs(y-(FING[k][0]+FING[k+1][0])/2)/.006);gap=clamp(gap)*(z<-.02||x<-.03?1:0);const s=1-.38*gap;c.push(s,s*(1-.20*kn),s*(1-.24*kn))}fistG.setAttribute('color',new T.Float32BufferAttribute(c,3));skinM.vertexColors=true}
-/* cloth wound round palm, knuckles and wrist in overlapping turns */
-const wrapG=net((x,y,z)=>{const d=palmF(x,y,z),s=(z+y*.30+(x>0?.02:-.02)*0+40*.05)/.040,t=s-Math.floor(s),k=z<.075?1:.7;const e=.0066+.0030*t*sm(1,.80,t)*1.5*k+.0010*noise(x*90,y*90,z*90);return Math.max(d-e,-(z+.070+Math.abs(y)*.08),z-.178)},[-.075,-.095,-.10],[.095,.095,.19],.0046);
-const bandT=WEAVE('c=vec3(.74,.70,.61);c*=.86+.22*fbm(u*6.,vec2(6));',90),bandM=M(bandT,{envMapIntensity:.7});
-/* one arm; sleeve colour and wraps are options */
-function mkArm(right,o={}){const g=new T.Group(),h=new T.Group();g.add(h);const m=(G,M_,p=h)=>{const q=new T.Mesh(G,M_);q.castShadow=q.receiveShadow=true;q.frustumCulled=false;p.add(q);return q};m(fistG,skinM);if(o.wrap)m(wrapG,bandM);
-  const fore=new T.Group();fore.position.z=.13;h.add(fore);const ring=(z0,z1,n,rad,M_)=>{const G=new T.PlaneGeometry(1,1,48,n),p=G.attributes.position,u=G.attributes.uv;for(let j=0;j<=n;j++)for(let i=0;i<=48;i++){const k=j*49+i,t=j/n,a=-i/48*6.28318,z=mix(z0,z1,t),r=rad(t,a,z);p.setXYZ(k,Math.cos(a)*r*.93,Math.sin(a)*r,z);u.setXY(k,i/48*1.6,z*2.2)}G.computeVertexNormals();const N=G.attributes.normal;for(let j=0;j<=n;j++){const a=j*49,b=a+48,v=V(N.getX(a)+N.getX(b),N.getY(a)+N.getY(b),N.getZ(a)+N.getZ(b)).normalize();N.setXYZ(a,v.x,v.y,v.z);N.setXYZ(b,v.x,v.y,v.z)}return m(G,M_,fore)};
-  const sk=M(skinT,{envMapIntensity:.8,side:T.DoubleSide});ring(-.01,.40,14,t=>mix(.043,.066,sm(0,1,t)),sk);const sd=right?3:17,S=o.start??.10,cl=M(WEAVE(`c=${o.cloth||'vec3(.030,.032,.038)'};c*=.8+.4*fbm(u*5.,vec2(5));`,170),{side:T.DoubleSide,envMapIntensity:.6}),cf=M(WEAVE(`c=${o.cuff||'vec3(.72,.70,.64)'};`,170),{side:T.DoubleSide,envMapIntensity:.7});
-  const fold=(a,z)=>.010*Math.pow(1-Math.abs(noise(Math.cos(a)*1.4+sd,Math.sin(a)*1.4+z*4,z*11)),3)+.006*noise(Math.cos(a)*3,Math.sin(a)*3+sd,z*22);
-  ring(S+.045,1.5,90,(t,a,z)=>mix(.082,.135,sm(0,.5,t))+fold(a,z)*1.3,cl);ring(S,S+.075,8,(t,a,z)=>.086+.007*Math.sin(t*3.14)+fold(a,z)*.8,cf);ring(S,S+.02,3,(t,a,z)=>.086-.016*t+fold(a,z)*.8,cf);
-  if(!right)g.scale.x=-1;g.userData.fore=fore;scene.add(g);return g}
-/* put a fist at p with the forearm running to e; roll turns it about the forearm */
-const _x=V(),_y=V(),_z=V(),_m=new T.Matrix4();
-const poseArm=(g,p,e,roll=0)=>{_z.subVectors(e,p).normalize();_y.set(Math.sin(roll),Math.cos(roll),0).applyAxisAngle(UP,yaw);_y.addScaledVector(_z,-_y.dot(_z)).normalize();_x.crossVectors(_y,_z);_m.makeBasis(_x,_y,_z);g.quaternion.setFromRotationMatrix(_m);g.position.copy(p)};
 /* ================= the training hall: a wing chun dummy that gives and rattles ================= */
 Object.assign(SIM,{key:'dummy-count',focus:3.0,exposure:1.36,pos:[.0,2.24,2.36],look:[0,1.86,0],fov:52,narrow:.40,limit:.95,mr:.013});
 room({win:[-7,5,-3],wk:9,amb:.8});SUNL(-2.6,2.9,-.3,6.6,[1,.86,.66],3.6).target.position.set(0,1.2,0);
@@ -192,11 +155,10 @@ const PEG=[{p:[-.085,2.18,TR*.90],d:[-.135,.035,1],l:.66},{p:[.085,2.06,TR*.90],
  const L=o.l,q=add(lathe([[0,-.10],[.056,-.10],[.056,.0],[.054,.03],[.050,L*.5],[.040,L*.86],[.036,L*.95],[.026,L*.988],[.012,L],[0,L]],40),pegM,0,0,0,i);q.rotation.x=Math.PI/2;const h=add(rbox(.150,.150,.03,.012),dark,0,0,-.012,g);return{g,i,L,rx:0,ry:0,vx:0,vy:0,root:V(...o.p),d}});
 {const l=loft([[.18,.86],[.42,.80],[.62,.66],[.70,.42],[.70,.10]],t=>[mix(.066,.050,t),mix(.066,.050,t),1],60,32);const q=add(l,pegM,0,0,0,dum);q.rotation.y=-Math.PI/2;add(lathe([[0,0],[.050,0],[.052,.02],[.050,.10],[0,.10]],28),pegM,0,.0,.70,dum)}
 
-/* ---- arms of the person training ---- */
-const rArm=mkArm(true,{wrap:1}),lArm=mkArm(false,{wrap:1});
+/* ---- the long pole: only its working end is seen, the grip is behind the viewer ---- */
 const loc=(x,y,z)=>V(x,y,z).applyAxisAngle(UP,yaw);
-const HND=[{g:lArm,s:-1,rest:[-.115,1.80,1.02],elb:[-.40,1.16,1.72]},{g:rArm,s:1,rest:[.205,1.68,1.18],elb:[.46,1.10,1.84]}];
-for(const h of HND)Object.assign(h,{st:'guard',t:0,p:V(...h.rest),from:V(),roll:0,elv:V(...h.elb)});
+const pole=new T.Group();{const g=lathe([[0,0],[.013,0],[.0205,.004],[.0225,.012],...Array.from({length:50},(_,i)=>[.0228+i/49*.012+.0006*Math.sin(i*1.7),.02+i/49*3.4]),[0,3.42]],36),u=g.attributes.uv,p=g.attributes.position;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*.5,p.getY(i)*.45);const m=add(g,M(pegT,{color:new T.Color(.62,.50,.42),envMapIntensity:1.1}),0,0,0,pole);m.rotation.x=Math.PI/2;m.frustumCulled=false;scene.add(pole)}
+const h={st:'guard',t:0,p:V(.16,1.80,1.12),from:V(),e:V(.42,1.34,2.75),rest:[.15,1.78,1.10],grip:[.42,1.34,2.75]};const Zp=V(0,0,1);
 /* loose dust shaken off by a blow */
 const DN=260,dg=new T.BufferGeometry(),dp=new Float32Array(DN*3).fill(-9),da=new Float32Array(DN),dv=Array.from({length:DN},()=>({v:V(),l:0}));dg.setAttribute('position',new T.BufferAttribute(dp,3));dg.setAttribute('a',new T.BufferAttribute(da,1));let di=0;
 {const m=new T.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'attribute float a;varying float k;void main(){k=a;vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=(5.+18.*(1.-a))/-m.z*1.6;}',fragmentShader:'varying float k;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(.95,.84,.66),smoothstep(.5,.0,d)*k*.20);}'});const q=new T.Points(dg,m);q.frustumCulled=false;scene.add(q)}
@@ -213,39 +175,38 @@ function target(r){ /* the closest peg to the line of sight, or else the trunk *
   let best=null;PEG.forEach((q,i)=>{const a=q.root.clone().addScaledVector(q.d,.16),b=q.root.clone().addScaledVector(q.d,q.L*.95),s=V(),e=V(),d=Math.sqrt(r.distanceSqToSegment(a,b,s,e));if(d<.095&&(!best||d<best.d))best={d,peg:i,p:e.clone()}});if(best)return best;
   const c=V();r.closestPointToPoint(V(0,r.origin.y,0),c);const o=V(r.origin.x,0,r.origin.z),dir=V(r.direction.x,0,r.direction.z);const t=-(o.dot(dir))/dir.lengthSq(),y=r.origin.y+r.direction.y*(t-TR/dir.length());const side=V(1,0,0).applyAxisAngle(UP,yaw),w=clamp(o.addScaledVector(dir,t).dot(side),-.13,.13);return trunkAt(w,clamp(y,1.12,2.80))}
 function trunkAt(w,y){if(y>1.86&&y<2.40)w=clamp(w,-.028,.028);const f=V(0,0,1).applyAxisAngle(UP,yaw),s=V(1,0,0).applyAxisAngle(UP,yaw);if(Math.abs(y-1.5)<.17&&Math.abs(yaw)<.5)y=y>1.5?1.70:1.27;return{peg:-1,p:f.multiplyScalar(Math.sqrt(TR*TR-w*w)).addScaledVector(s,w).setY(y)}}
-let turnH=1;
-const choose=t=>{if(t.peg===0)return 0;if(t.peg===1)return 1;turnH=1-turnH;return turnH};
-function aimHand(h,t){h.tg=t;const s=V(1,0,0).applyAxisAngle(UP,yaw),f=V(0,0,1).applyAxisAngle(UP,yaw);if(t.peg<0){h.to=t.p.clone().addScaledVector(f,.098);h.via=null;h.r1=h.s*-.06}
-  else{/* the forearm crosses the peg from the inside and knocks it outwards */const o=t.peg===2?(h.s):h.s;h.out=s.clone().multiplyScalar(o);h.to=t.p.clone().addScaledVector(f,-.13).addScaledVector(h.out,-.124).setY(t.p.y+.085);h.via=h.to.clone().addScaledVector(h.out,-.26).addScaledVector(f,.14).setY(h.to.y-.06);h.r1=h.s*.75}}
-function throwH(i,t,quick=1,pw=1){const h=HND[i];aimHand(h,t);h.pw=pw;h.from.copy(h.p);h.r0=h.roll;h.st=quick?'cock':'go';h.t=0;if(!quick)swish(pw)}
-function land(h){const t=h.tg,pw=h.pw*rnd(.88,1.1),f=V(0,0,1).applyAxisAngle(UP,yaw);tally();shake=Math.max(shake,.55*pw);navigator.vibrate?.(18);
+function aimPole(t){h.tg=t;const s=loc(1,0,0),f=loc(0,0,1);
+  if(t.peg<0){h.out=null;h.to=t.p.clone().addScaledVector(f,.004);h.via=null}
+  else{/* knocked aside to the left, or lifted from below */const lift=t.lift??Math.random()<.4;h.out=lift?V(0,1,0):s.clone().negate();const c=t.p.clone().addScaledVector(h.out,-.070),d=c.clone().sub(loc(...h.grip)).normalize();const room_=Math.max(0,Math.hypot(c.x,c.z)-TR-.05);h.to=c.addScaledVector(d,Math.min(.17,room_));h.via=h.to.clone().addScaledVector(h.out,-.30).addScaledVector(f,.10)}}
+function strike(t,quick=1,pw=1){aimPole(t);h.pw=pw;h.from.copy(h.p);h.st=quick?'cock':'go';h.t=0;if(!quick)swish(pw)}
+function land(){const t=h.tg,pw=h.pw*rnd(.88,1.1),f=loc(0,0,1);tally();shake=Math.max(shake,.5*pw);navigator.vibrate?.(18);
   if(t.peg<0){body.vx-=f.x*1.35*pw;body.vz-=f.z*1.35*pw;tok(.95*pw,mix(.92,1.12,(t.p.y-1.1)/1.7));puff(t.p,14,pw);PEG.forEach(q=>{q.vx+=rnd(-1.6,1.6)*pw;q.vy+=rnd(-1.6,1.6)*pw});
-    /* chalk from the wraps stays on the wood for a while */const u=(Math.atan2(t.p.x,t.p.z)/6.28318+1)%1,v=t.p.y/H,cx=u*CW,cy=v*CHh;for(let j=-9;j<=9;j++)for(let i=-8;i<=8;i++){const x=((Math.round(cx)+i)%CW+CW)%CW,y=Math.round(cy)+j;if(y<0||y>=CHh)continue;const d=Math.hypot(i/5.2,j/5.6),k=y*CW+x;let b=0;for(let q=0;q<4;q++)b=Math.max(b,1-Math.hypot(i/4.4,(j-(q-1.5)*2.7)/1.7));chalk[k]=Math.max(chalk[k],Math.min(150,chalk[k]*.8+Math.max(0,b)*120*pw+Math.max(0,1-d)*14))}chalkT.needsUpdate=true}
-  else{const q=PEG[t.peg],lv=clamp(t.p.distanceTo(q.root)/q.L),o=h.out;q.vy+=(o.x*Math.cos(0)-0)*13*pw*(.6+.5*lv);q.vx+=rnd(1,3)*pw;body.vx+=o.x*.55*pw;body.vz-=.25*pw;tok(.85*pw,[1.05,1,.9][t.peg],1);puff(t.p,5,pw*.6)}}
-const queue=[];let was=false,held=0,cur=null,gap=0;
+    /* a pale scuff where the tip met the wood, which wears away again */const u=(Math.atan2(t.p.x,t.p.z)/6.28318+1)%1,v=t.p.y/H,cx=u*CW,cy=v*CHh;for(let j=-6;j<=6;j++)for(let i=-6;i<=6;i++){const x=((Math.round(cx)+i)%CW+CW)%CW,y=Math.round(cy)+j;if(y<0||y>=CHh)continue;const b=Math.max(0,1-Math.hypot(i/3.2,j/2.9)),k=y*CW+x;chalk[k]=Math.max(chalk[k],Math.min(170,chalk[k]*.8+b*190*pw))}chalkT.needsUpdate=true}
+  else{const q=PEG[t.peg],lv=clamp(t.p.distanceTo(q.root)/q.L),o=h.out;q.vy+=o.dot(loc(1,0,0))*13*pw*(.6+.5*lv);q.vx-=o.y*11*pw*(.6+.5*lv);body.vx+=o.x*.55*pw;body.vz-=.25*pw;tok(.85*pw,[1.05,1,.9][t.peg],1);puff(t.p,5,pw*.6)}}
+const queue=[];let was=false,held=0,cur=false,gap=0;
 const zone=r=>r.intersectsBox(new T.Box3(V(-.36,.75,-.3),V(.36,3.1,1.0)));
 function update(dt){
-  if(down&&!was){const t=target(castRay());cur=choose(t);const h=HND[cur];if(h.st!=='go'){h.st='draw';h.t=0;h.from.copy(h.p);h.r0=h.roll}held=0}
-  if(down){held+=dt}
-  if(!down&&was&&cur!==null){const t=target(castRay());throwH(cur,t,0,held>.32?1.05:1);
-    /* gathered for a moment: it comes out as chain punches */if(held>.32&&t.peg<0){const n=2+Math.floor(rnd(1,4));for(let k=1;k<=n;k++)queue.push({d:.135+rnd(.03),w:rnd(-.05,.05),y:clamp(t.p.y+rnd(-.10,.10),1.12,2.8)})}cur=null}
+  if(down&&!was){cur=true;if(h.st!=='go'){h.st='draw';h.t=0;h.from.copy(h.p)}held=0}
+  if(down)held+=dt;
+  if(!down&&was&&cur){const t=target(castRay());strike(t,0,held>.32?1.05:1);
+    /* gathered for a moment: it comes out as a run of quick thrusts */if(held>.32&&t.peg<0){const n=2+Math.floor(rnd(1,3));for(let k=1;k<=n;k++)queue.push({d:.25+rnd(.05),w:rnd(-.05,.05),y:clamp(t.p.y+rnd(-.10,.10),1.12,2.8)})}cur=false}
   was=down;
-  if(queue.length&&(gap+=dt)>=queue[0].d){gap=0;const q=queue.shift();if(q.both){throwH(0,pegPt(0,q.l),1,.95);throwH(1,pegPt(1,q.l),1,.95)}else{const t=q.peg>=0?pegPt(q.peg,q.l):trunkAt(q.w,q.y);throwH(choose(t),t,1,q.pw||.9)}}
+  if(queue.length&&(gap+=dt)>=queue[0].d&&(h.st==='guard'||h.st==='back')){gap=0;const q=queue.shift();strike(q.peg>=0?pegPt(q.peg,q.l):trunkAt(q.w,q.y),1,q.pw||.9)}
   /* springs: the trunk rides on its slats, each peg sits loose in its hole */
   for(let n=0;n<4;n++){const d=dt/4;body.vx+=(-body.x*1150-body.vx*17)*d;body.vz+=(-body.z*820-body.vz*14)*d;body.x+=body.vx*d;body.z+=body.vz*d;for(const q of PEG){q.vx+=(-q.rx*2300-q.vx*22)*d;q.vy+=(-q.ry*2300-q.vy*22)*d;q.rx+=q.vx*d;q.ry+=q.vy*d;const m=.075;if(Math.abs(q.ry)>m){q.ry=Math.sign(q.ry)*m;q.vy*=-.45}if(Math.abs(q.rx)>m*.6){q.rx=Math.sign(q.rx)*m*.6;q.vx*=-.45}}}
   dum.position.set(body.x,0,body.z);dum.rotation.x=body.z*.12;dum.rotation.z=-body.x*.12;for(const q of PEG)q.i.rotation.set(q.rx,q.ry,0);for(const o of slats)o.g.rotation.y=o.s*Math.atan2(body.z,1.2);
   const w=clock.value;
-  for(const h of HND){h.t+=dt;const R=loc(h.rest[0],h.rest[1]+Math.sin(w*1.7+h.s)*.010,h.rest[2]+Math.sin(w*1.1+h.s*2)*.008);let p=h.p;
-    if(h.st==='guard'){p.lerp(R,1-Math.exp(-dt*14));h.roll=mix(h.roll,h.s*.12,1-Math.exp(-dt*12))}
-    else if(h.st==='draw'){const k=sm(0,.16,h.t);p.lerpVectors(h.from,loc(h.s*.23,1.60+Math.sin(w*9)*.002,1.36),k);h.roll=mix(h.r0,0,k)}
-    else if(h.st==='cock'){const k=sm(0,.075,h.t);p.lerpVectors(h.from,h.via?h.via.clone().addScaledVector(loc(0,0,1),.10):loc(h.s*.13,1.72,1.24),k);h.roll=mix(h.r0,h.r1*.4,k);if(h.t>=.075){h.st='go';h.t=0;h.from.copy(p);h.r0=h.roll;swish(h.pw*.8)}}
-    else if(h.st==='go'){const D=h.via?.105:.092,t=clamp(h.t/D),k=Math.pow(t,1.7);if(h.via){const a=h.from.clone().lerp(h.via,k),b=h.via.clone().lerp(h.to,k);p.copy(a.lerp(b,k))}else p.lerpVectors(h.from,h.to,k);h.roll=mix(h.r0,h.r1,k);if(t>=1){land(h);h.st='touch';h.t=0;h.from.copy(p)}}
-    else if(h.st==='touch'){p.copy(h.from);if(h.tg.peg<0){p.x+=body.x*.8;p.z+=body.z*.8}else p.addScaledVector(h.out,.03*sm(0,.04,h.t));if(h.t>.055){h.st='guard';h.t=0}}
-    const e=loc(...h.elb);if(h.st==='go'||h.st==='touch'){const k=h.st==='go'?clamp(h.t/.09):1;e.addScaledVector(loc(0,0,1),-.42*k);e.y+=.22*k;e.addScaledVector(loc(1,0,0),-h.s*.10*k)}h.elv.lerp(e,1-Math.exp(-dt*30));poseArm(h.g,p,h.elv,h.roll);h.g.scale.x=h.s}
+  {h.t+=dt;const p=h.p,R=loc(h.rest[0]+Math.sin(w*.9)*.008,h.rest[1]+Math.sin(w*1.7)*.010,h.rest[2]);
+    if(h.st==='guard'||h.st==='back'){p.lerp(R,1-Math.exp(-dt*(h.st==='back'?15:12)));if(h.st==='back'&&h.t>.09)h.st='guard'}
+    else if(h.st==='draw')p.lerpVectors(h.from,loc(.17,1.70+Math.sin(w*9)*.002,1.46),sm(0,.16,h.t));
+    else if(h.st==='cock'){const k=sm(0,.095,h.t);p.lerpVectors(h.from,h.via?h.via.clone().addScaledVector(loc(0,0,1),.10):h.to.clone().addScaledVector(loc(.08,-.03,1),.62),k);if(h.t>=.095){h.st='go';h.t=0;h.from.copy(p);swish(h.pw*.8)}}
+    else if(h.st==='go'){const t=clamp(h.t/(h.via?.105:.085)),k=Math.pow(t,1.7);if(h.via){const a=h.from.clone().lerp(h.via,k),b=h.via.clone().lerp(h.to,k);p.copy(a.lerp(b,k))}else p.lerpVectors(h.from,h.to,k);if(t>=1){land();h.st='touch';h.t=0;h.from.copy(p)}}
+    else if(h.st==='touch'){p.copy(h.from);if(h.tg.peg<0){p.x+=body.x*.8;p.z+=body.z*.8}else p.addScaledVector(h.out,.028*sm(0,.04,h.t));if(h.t>.05){h.st='back';h.t=0}}
+    h.e.lerp(loc(h.grip[0],h.grip[1]+(p.y-1.8)*.25,h.grip[2]),1-Math.exp(-dt*18));pole.position.copy(p);pole.quaternion.setFromUnitVectors(Zp,_e.subVectors(h.e,p).normalize())}
   let ch=false;for(let i=0;i<DN;i++){const q=dv[i];if(q.l<=0)continue;ch=true;q.l-=dt*.85;q.v.multiplyScalar(1-dt*2.6);dp[i*3]+=q.v.x*dt;dp[i*3+1]+=(q.v.y-.06)*dt;dp[i*3+2]+=q.v.z*dt;da[i]=Math.max(0,q.l)}if(ch){dg.attributes.position.needsUpdate=dg.attributes.a.needsUpdate=true}
   if((fadeT+=dt)>.5){fadeT=0;let any=0;for(let i=0;i<chalk.length;i++)if(chalk[i]){chalk[i]=Math.max(0,chalk[i]-7);any=1}if(any)chalkT.needsUpdate=true}}
-let fadeT=0;const pegPt=(i,l)=>({peg:i,p:PEG[i].root.clone().addScaledVector(PEG[i].d,PEG[i].L*(l||.62))});
-const info=()=>({q:queue.length,l:HND[0].st,r:HND[1].st,bz:+body.z.toFixed(3)});
+let fadeT=0;const _e=V();const pegPt=(i,l)=>({peg:i,p:PEG[i].root.clone().addScaledVector(PEG[i].d,PEG[i].L*(l||.62))});
+const info=()=>({q:queue.length,l:h.st,r:'',bz:+body.z.toFixed(3)});
 
 
 /* ---------- hands on: press the thing to work, drag beside it to look from another angle ---------- */

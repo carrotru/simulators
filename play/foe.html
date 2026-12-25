@@ -119,43 +119,6 @@ const castRay=()=>{ray.setFromCamera({x:ptr.x,y:ptr.y},cam);return ray.ray};
 const moving=[];const fly=(m,p,q,dur,arc,cb,delay=0)=>moving.push({m,p0:m.position.clone(),q0:m.quaternion.clone(),p1:p,q1:q,dur,arc,cb,t:-delay});
 const flyStep=dt=>{for(let i=moving.length;i--;){const m=moving[i];m.t+=dt;if(m.t<0)continue;const t=clamp(m.t/m.dur),k=t*t*(3-2*t);m.m.position.lerpVectors(m.p0,m.p1,k);m.m.position.y+=Math.sin(t*Math.PI)*m.arc;m.m.quaternion.slerpQuaternions(m.q0,m.q1,sm(.05,.95,t));if(t>=1){moving.splice(i,1);m.cb?.()}}};
 
-/* ================= a fist, grown from smooth shapes, with cloth wraps and a sleeve ================= */
-function net(f,lo,hi,h){ /* surface nets: one vertex per cell the surface passes through */
-  const n=[0,1,2].map(i=>Math.ceil((hi[i]-lo[i])/h)+1),[X,Y,Z]=n,v=new Float32Array(X*Y*Z),id=new Int32Array(X*Y*Z).fill(-1),P=[],I=[],at=(x,y,z)=>x+X*(y+Y*z);
-  for(let z=0;z<Z;z++)for(let y=0;y<Y;y++)for(let x=0;x<X;x++)v[at(x,y,z)]=f(lo[0]+x*h,lo[1]+y*h,lo[2]+z*h);
-  for(let z=0;z<Z-1;z++)for(let y=0;y<Y-1;y++)for(let x=0;x<X-1;x++){let c=0,a=0,b=0,d=0,m=0;for(let k=0;k<8;k++)if(v[at(x+(k&1),y+(k>>1&1),z+(k>>2))]<0)m|=1<<k;if(m===0||m===255)continue;
-    for(let k=0;k<8;k++)for(let e=0;e<3;e++){const q=k|1<<e;if(q===k||(m>>k&1)===(m>>q&1))continue;const A=v[at(x+(k&1),y+(k>>1&1),z+(k>>2))],B=v[at(x+(q&1),y+(q>>1&1),z+(q>>2))],t=A/(A-B);a+=(k&1)+(e===0?t:0);b+=(k>>1&1)+(e===1?t:0);d+=(k>>2)+(e===2?t:0);c++}
-    id[at(x,y,z)]=P.length/3;P.push(lo[0]+(x+a/c)*h,lo[1]+(y+b/c)*h,lo[2]+(z+d/c)*h)}
-  for(let z=1;z<Z-1;z++)for(let y=1;y<Y-1;y++)for(let x=1;x<X-1;x++){const s=v[at(x,y,z)]<0;const Q=(a,b,c,d,o)=>{if(a<0||b<0||c<0||d<0)return;s?I.push(a,b,c,a,c,d):I.push(a,c,b,a,d,c)};
-    if(s!==v[at(x+1,y,z)]<0)Q(id[at(x,y-1,z-1)],id[at(x,y,z-1)],id[at(x,y,z)],id[at(x,y-1,z)]);if(s!==v[at(x,y+1,z)]<0)Q(id[at(x-1,y,z-1)],id[at(x-1,y,z)],id[at(x,y,z)],id[at(x,y,z-1)]);if(s!==v[at(x,y,z+1)]<0)Q(id[at(x-1,y-1,z)],id[at(x,y-1,z)],id[at(x,y,z)],id[at(x-1,y,z)])}
-  const N=[],U=[],e=h*.6;for(let i=0;i<P.length;i+=3){const[x,y,z]=[P[i],P[i+1],P[i+2]];const g=V(f(x+e,y,z)-f(x-e,y,z),f(x,y+e,z)-f(x,y-e,z),f(x,y,z+e)-f(x,y,z-e)).normalize();N.push(g.x,g.y,g.z);U.push((Math.abs(g.x)>.6?z:x)*5,(Math.abs(g.y)>.6?z:y)*5)}
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);return g}
-const smin=(a,b,k)=>{const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*.25};
-const cap=(x,y,z,a,b,r,q=r)=>{const bx=b[0]-a[0],by=b[1]-a[1],bz=b[2]-a[2],px=x-a[0],py=y-a[1],pz=z-a[2],t=clamp((px*bx+py*by+pz*bz)/(bx*bx+by*by+bz*bz));return Math.hypot(px-bx*t,py-by*t,pz-bz*t)-mix(r,q,t)};
-/* right fist: knuckles towards -z, thumb side up, back of the hand towards +x */
-const FING=[[.053,.0205,0],[.017,.0218,-.006],[-.019,.0208,-.002],[-.052,.0182,.007]];
-const palmF=(x,y,z)=>{const qx=Math.abs(x-.012)-.012,qy=Math.abs(y)-.044,qz=Math.abs(z-.005)-.042;let d=Math.hypot(Math.max(qx,0),Math.max(qy,0),Math.max(qz,0))+Math.min(Math.max(qx,qy,qz),0)-.026;
-  d=smin(d,cap(x,y*.86,z,[.006,0,.05],[.004,0,.16],.040,.041),.04);for(const[fy,r,o]of FING)d=smin(d,Math.hypot(x-.034,y-fy,z+.066-o)-r*1.02,.016);return d};
-const handF=(x,y,z)=>{let f=9;for(const[fy,r,o]of FING){const k=[.034,fy,-.066+o],p=[-.040,fy*.97,-.084+o],q=[-.060,fy*.93,-.030+o],t=[-.026,fy*.9,-.012+o];let d=smin(cap(x,y,z,k,p,r*1.02,r*.98),cap(x,y,z,p,q,r*.98,r*.9),.010);d=smin(d,cap(x,y,z,q,t,r*.88,r*.8),.008);f=smin(f,d,.0045)}
-  let th=smin(cap(x,y,z,[.004,.050,.040],[-.040,.074,.004],.026,.0225),cap(x,y,z,[-.040,.074,.004],[-.068,.050,-.046],.0225,.0185),.012);th=smin(th,cap(x,y,z,[-.068,.050,-.046],[-.066,.022,-.074],.0185,.0165),.008);
-  return smin(smin(palmF(x,y,z),f,.014),th,.012)};
-const skinT=bake(1024,`void surf(vec2 u,out vec3 c,out float h,out float r,out float m){vec3 v=vor(u*70.+fbm(u*30.,vec2(30))*1.5,vec2(70));float f=fbm(u*5.,vec2(5)),g=fbm(u*40.,vec2(40));c=mix(vec3(.50,.27,.175),vec3(.66,.42,.30),f*.7+g*.3);c=mix(c,vec3(.58,.24,.17),smoothstep(.5,.75,fbm(u*3.+.3,vec2(3)))*.4);h=smoothstep(.0,.25,v.y-v.x)*.5+g*.35;r=.50+.14*g;m=0.;}`,.45);
-const skinM=M(skinT,{envMapIntensity:.8});
-const fistG=net(handF,[-.10,-.085,-.12],[.075,.112,.19],.0046);
-{const p=fistG.attributes.position,c=[];for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);let kn=0;for(const[fy,,o]of FING){kn=Math.max(kn,1-Math.hypot(x-.040,y-fy,z+.084-o)/.030,1-Math.hypot(x+.050,y-fy,z+.098-o)/.024)}kn=clamp(kn);let gap=0;for(let k=0;k<3;k++)gap=Math.max(gap,1-Math.abs(y-(FING[k][0]+FING[k+1][0])/2)/.006);gap=clamp(gap)*(z<-.02||x<-.03?1:0);const s=1-.38*gap;c.push(s,s*(1-.20*kn),s*(1-.24*kn))}fistG.setAttribute('color',new T.Float32BufferAttribute(c,3));skinM.vertexColors=true}
-/* cloth wound round palm, knuckles and wrist in overlapping turns */
-const wrapG=net((x,y,z)=>{const d=palmF(x,y,z),s=(z+y*.30+(x>0?.02:-.02)*0+40*.05)/.040,t=s-Math.floor(s),k=z<.075?1:.7;const e=.0066+.0030*t*sm(1,.80,t)*1.5*k+.0010*noise(x*90,y*90,z*90);return Math.max(d-e,-(z+.070+Math.abs(y)*.08),z-.178)},[-.075,-.095,-.10],[.095,.095,.19],.0046);
-const bandT=WEAVE('c=vec3(.74,.70,.61);c*=.86+.22*fbm(u*6.,vec2(6));',90),bandM=M(bandT,{envMapIntensity:.7});
-/* one arm; sleeve colour and wraps are options */
-function mkArm(right,o={}){const g=new T.Group(),h=new T.Group();g.add(h);const m=(G,M_,p=h)=>{const q=new T.Mesh(G,M_);q.castShadow=q.receiveShadow=true;q.frustumCulled=false;p.add(q);return q};m(fistG,skinM);if(o.wrap)m(wrapG,bandM);
-  const fore=new T.Group();fore.position.z=.13;h.add(fore);const ring=(z0,z1,n,rad,M_)=>{const G=new T.PlaneGeometry(1,1,48,n),p=G.attributes.position,u=G.attributes.uv;for(let j=0;j<=n;j++)for(let i=0;i<=48;i++){const k=j*49+i,t=j/n,a=-i/48*6.28318,z=mix(z0,z1,t),r=rad(t,a,z);p.setXYZ(k,Math.cos(a)*r*.93,Math.sin(a)*r,z);u.setXY(k,i/48*1.6,z*2.2)}G.computeVertexNormals();const N=G.attributes.normal;for(let j=0;j<=n;j++){const a=j*49,b=a+48,v=V(N.getX(a)+N.getX(b),N.getY(a)+N.getY(b),N.getZ(a)+N.getZ(b)).normalize();N.setXYZ(a,v.x,v.y,v.z);N.setXYZ(b,v.x,v.y,v.z)}return m(G,M_,fore)};
-  const sk=M(skinT,{envMapIntensity:.8,side:T.DoubleSide});ring(-.01,.40,14,t=>mix(.043,.066,sm(0,1,t)),sk);const sd=right?3:17,S=o.start??.10,cl=M(WEAVE(`c=${o.cloth||'vec3(.030,.032,.038)'};c*=.8+.4*fbm(u*5.,vec2(5));`,170),{side:T.DoubleSide,envMapIntensity:.6}),cf=M(WEAVE(`c=${o.cuff||'vec3(.72,.70,.64)'};`,170),{side:T.DoubleSide,envMapIntensity:.7});
-  const fold=(a,z)=>.010*Math.pow(1-Math.abs(noise(Math.cos(a)*1.4+sd,Math.sin(a)*1.4+z*4,z*11)),3)+.006*noise(Math.cos(a)*3,Math.sin(a)*3+sd,z*22);
-  ring(S+.045,1.5,90,(t,a,z)=>mix(.082,.135,sm(0,.5,t))+fold(a,z)*1.3,cl);ring(S,S+.075,8,(t,a,z)=>.086+.007*Math.sin(t*3.14)+fold(a,z)*.8,cf);ring(S,S+.02,3,(t,a,z)=>.086-.016*t+fold(a,z)*.8,cf);
-  if(!right)g.scale.x=-1;g.userData.fore=fore;scene.add(g);return g}
-/* put a fist at p with the forearm running to e; roll turns it about the forearm */
-const _x=V(),_y=V(),_z=V(),_m=new T.Matrix4();
-const poseArm=(g,p,e,roll=0)=>{_z.subVectors(e,p).normalize();_y.set(Math.sin(roll),Math.cos(roll),0).applyAxisAngle(UP,yaw);_y.addScaledVector(_z,-_y.dot(_z)).normalize();_x.crossVectors(_y,_z);_m.makeBasis(_x,_y,_z);g.quaternion.setFromRotationMatrix(_m);g.position.copy(p)};
 /* ================= under the flyover at night: a paper figure, a brick, a blue-and-white slipper ================= */
 Object.assign(SIM,{key:'foe-count',focus:2.55,exposure:1.30,pos:[0,1.36,2.02],look:[.02,.37,-.16],fov:50,narrow:.36,limit:.75,mr:.019});
 /* night: cold sky glow under the deck, a few warm lamps to catch on wet stone */
@@ -225,8 +188,6 @@ const shoe=new T.Group();scene.add(shoe);const SL=1.06,sole=t=>{/* half widths e
  slab(0,.030,1.0,tread);slab(.026,.066,.992,blue);slab(.062,.108,.978,white);
  /* wide H strap over the front */const strap=(t0,t1,rise,M_,skew=0)=>{const nu=30,nv=10,P=[],U=[],I=[];for(let l=0;l<2;l++)for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const s=i/nu,v=j/nv,t=mix(t0,t1,v)+skew*(s-.5),w=sole(t),W=mix(-w[1],w[0],s)*.985,a=Math.sin(s*Math.PI);const lift=.085+rise*Math.pow(a,.62)*(1-.18*v)-(l?.016:0)+.007*Math.sin(v*Math.PI);P.push(W*(1-(l?.02:0)*1),lift+.02,-t*SL);U.push(s*1.2,v*.5)}const q=(nu+1)*(nv+1);for(let l=0;l<2;l++)for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=l*q+j*(nu+1)+i,b=a+1,c=a+nu+1,d=c+1;l?I.push(a,c,b,b,c,d):I.push(a,b,c,b,d,c)}for(let i=0;i<nu;i++)for(const j of[0,nv]){const a=j*(nu+1)+i,b=a+1,c=a+q,d=b+q;j?I.push(a,b,c,b,d,c):I.push(a,c,b,b,c,d)}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();return add(g,M_,0,0,0,shoe)};
  strap(.52,.63,.225,blue);strap(.67,.80,.185,blue);const br=strap(.60,.70,.216,blue);br.scale.x=.36;br.position.y=.012}
-/* the hand holds the heel */
-const arm=mkArm(true,{cloth:'vec3(.20,.045,.040)',cuff:'vec3(.24,.055,.048)',start:.13});arm.scale.setScalar(2.05);shoe.add(arm);{/* thumb side towards the toe, forearm off to the right and up */const y=V(0,0,-1),z=V(.93,.36,0).normalize(),x=V().crossVectors(y,z);arm.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));arm.position.set(.02,.045,-.10);arm.userData.fore.rotation.set(0,0,0);arm.userData.fore.rotation.x=.72}
 
 /* ---- sound: a slap that comes back off the concrete ---- */
 let verb;const wetBus=()=>{if(verb||!AC)return verb;const n=AC.sampleRate*1.5|0,b=AC.createBuffer(2,n,AC.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3.6)*(i<900?0:1)}const k=AC.createConvolver();k.buffer=b;const g=AC.createGain();g.gain.value=.34;verb=AC.createGain();verb.connect(k).connect(g).connect(master);return verb};
