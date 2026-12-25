@@ -11,7 +11,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #load.off{opacity:0;pointer-events:none}
 #n{position:fixed;left:22px;bottom:18px;pointer-events:none;text-shadow:0 1px 8px #000,0 0 2px #000;font-size:16px}
 #n b{display:inline-block;font-size:32px;font-weight:600;margin-right:5px;font-variant-numeric:tabular-nums}
-#n{pointer-events:auto!important;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{position:fixed;inset:0;overscroll-behavior:none;touch-action:none}*{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent}#n{pointer-events:auto!important;touch-action:none}
 </style></head><body>
 <canvas id="c" aria-label="裝書套"></canvas><div id="n"><b id="num">0</b>本書</div>
 <div id="load"><h1>裝書套</h1><p id="msg"></p></div>
@@ -233,6 +233,7 @@ function update(dt){t+=dt;const B=cur,C=film;const ez=k=>k*k*(3-2*k);
 const info=()=>({stage,pr:+pr.toFixed(2),row:row.length,moving:moving.length});
 nextBook();
 
+const SMALL=matchMedia('(pointer:coarse)').matches,TAPS=SMALL?22:40;
 
 /* ---------- hands on: press the thing to work, drag beside it to look from another angle ---------- */
 const at=e=>{const x=e.clientX/innerWidth*2-1,y=1-e.clientY/innerHeight*2;ptr.dx+=x-ptr.x;ptr.dy+=y-ptr.y;ptr.x=x;ptr.y=y};
@@ -275,8 +276,8 @@ const mD=pass(LIN+IGN+`uniform sampler2D tx,ao;uniform vec2 px;uniform float mr,
  vec3 S(vec2 u){vec3 c=texture2D(tx,u).rgb;return any(isnan(c))?vec3(0.):clamp(c,0.,9.);}
  void main(){float z=lz(vUv),c=coc(z);float a=0.;for(int y=0;y<4;y++)for(int x=0;x<4;x++)a+=texture2D(ao,vUv+(vec2(x,y)-1.5)*px*2.).r;a/=16.;
  vec3 s=S(vUv)*mix(vec3(a*a*.7+.3*a,a*a,a*a)*1.,vec3(a),.4);float w=1.;
- if(c>.03){float j=ign(gl_FragCoord.xy)*6.283;for(int i=1;i<40;i++){float r=sqrt(float(i)/40.),t=float(i)*2.39996+j;vec2 u=vUv+vec2(cos(t),sin(t))*r*c*mr*vec2(px.y>0.?px.x/px.y:1.,1.);float k=coc(lz(u));float q=smoothstep(r*c-.12,r*c+.02,k);s+=S(u)*q;w+=q;}}
- gl_FragColor=vec4(s/w,1.);}`,{...D,tx:{value:rtS.texture},ao:{value:rtA.texture},px,mr:{value:.012},FOC:{value:SIM.focus}});
+ if(c>.03){float j=ign(gl_FragCoord.xy)*6.283;for(int i=1;i<${TAPS};i++){float r=sqrt(float(i)/${TAPS}.),t=float(i)*2.39996+j;vec2 u=vUv+vec2(cos(t),sin(t))*r*c*mr*vec2(px.y>0.?px.x/px.y:1.,1.);float k=coc(lz(u));float q=smoothstep(r*c-.12,r*c+.02,k);s+=S(u)*q;w+=q;}}
+ gl_FragColor=vec4(s/w,1.);}`,{...D,tx:{value:rtS.texture},ao:{value:rtA.texture},px,mr:{value:SIM.mr||.012},FOC:{value:SIM.focus}});
 const mB=pass(`uniform sampler2D tx;uniform vec2 d;uniform float th;void main(){vec3 s=vec3(0);float w=0.;for(int i=-9;i<=9;i++){float k=exp(-float(i*i)/28.);vec3 c=texture2D(tx,vUv+d*float(i)).rgb;s+=max(c-th,0.)*k;w+=k;}gl_FragColor=vec4(s/w,1.);}`,{tx:{value:null},d:{value:new T.Vector2()},th:{value:0}});
 const mF=pass(NOISE+`uniform sampler2D tx,bl;uniform float t,EXPO;uniform vec2 px;vec3 aces(vec3 v){v=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*v;vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.4329510)+.238081;return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*(a/b),0.,1.);}
  void main(){vec2 q=vUv-.5;vec3 c=texture2D(tx,vUv).rgb;
@@ -285,15 +286,16 @@ const mF=pass(NOISE+`uniform sampler2D tx,bl;uniform float t,EXPO;uniform vec2 p
  c=mix(12.92*c,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));c+=(h1(gl_FragCoord.xy+fract(t)*91.)-.5)*.018;gl_FragColor=vec4(c,1.);}`,{tx:{value:rtD.texture},bl:{value:rtC.texture},t:clock,EXPO:{value:SIM.exposure},px});
 
 /* a ceiling on the number of pixels keeps a large Retina window as smooth as a small one */
-let scale=2;const PIXELS=2.0e6;const fitScale=()=>Math.min(devicePixelRatio||1,1.75,Math.sqrt(PIXELS/(innerWidth*innerHeight)));let ease=1;
+let scale=2;const PIXELS=SMALL?1.35e6:2.0e6;let seen=0,miss=0,stay=false;const fitScale=()=>Math.min(devicePixelRatio||1,1.75,Math.sqrt(PIXELS/(innerWidth*innerHeight)));let ease=1;
 function size(){const w=innerWidth,h=innerHeight;scale=fitScale()*ease;const W=Math.max(2,Math.round(w*scale)),H=Math.max(2,Math.round(h*scale));gl.setPixelRatio(1);gl.setSize(W,H,false);cam.aspect=w/h;
   cam.fov=Math.max(SIM.fov,2*Math.atan(Math.tan(SIM.narrow)/cam.aspect)*57.3);cam.updateProjectionMatrix();rtS.setSize(W,H);rtA.setSize(W>>1,H>>1);rtD.setSize(W,H);rtB.setSize(W>>2,H>>2);rtC.setSize(W>>2,H>>2);px.value.set(1/W,1/H);const t=Math.tan(cam.fov/2/57.29578);mAO.uniforms.tn.value.set(t*cam.aspect,t)}
 function render(){gl.setRenderTarget(rtS);gl.render(scene,cam);run(mAO,rtA);run(mD,rtD);
   const u=mB.uniforms;u.tx.value=rtD.texture;u.th.value=1.1;u.d.value.set(px.value.x*4,0);run(mB,rtB);u.tx.value=rtB.texture;u.th.value=0;u.d.value.set(0,px.value.y*4);run(mB,rtC);run(mF,null)}
 addEventListener('resize',size);load();size();step(.016);render();
 let last=performance.now(),slow=0,n=0;
-function loop(t){if(window.__hold)return;requestAnimationFrame(loop);const d=t-last;last=t;if(d<200){slow=mix(slow,d,.05);if(++n>50&&slow>23&&ease>.55){ease*=.85;n=0;size()}}step(clamp(d/1000,0,.05));render()}
+function loop(t){if(window.__hold)return;requestAnimationFrame(loop);const d=t-last;last=t;if(d<200){slow=mix(slow,d,.05);if(!stay&&++n>50&&slow>23&&ease>.55){/* a screen held at 30 frames gains nothing from fewer pixels: go back to sharp */if(seen&&slow>seen*.94&&++miss>1){stay=true;ease=1}else ease*=.85;seen=slow;n=0;size()}}step(clamp(d/1000,0,.05));render()}
 window.sim={step,render,cam,scene,ptr,setDown:v=>down=v,yaw:()=>yaw,turn:a=>{yawT+=a},count:()=>count,ac:()=>AC,out:()=>master,info:()=>typeof info==='function'?info():0,gl};
+/* a finger held on the screen is a press, never a text selection */document.addEventListener('touchstart',e=>{if(!e.target.closest?.('button'))e.preventDefault()},{passive:false});for(const t of['selectstart','contextmenu','gesturestart','dblclick'])document.addEventListener(t,e=>e.preventDefault());for(const t of['touchend','pointerup'])document.addEventListener(t,()=>audio());
 $('load').classList.add('off');requestAnimationFrame(loop);
 
 }catch(e){console.error(e);$('msg').textContent='這個裝置無法顯示 3D 場景，請換用較新的瀏覽器再試。'}

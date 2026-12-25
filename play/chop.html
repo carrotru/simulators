@@ -13,7 +13,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #load.off{opacity:0;pointer-events:none}
 #n{position:fixed;left:22px;bottom:18px;pointer-events:none;text-shadow:0 1px 8px #000,0 0 2px #000;font-size:16px}
 #n b{display:inline-block;font-size:32px;font-weight:600;margin-right:5px;font-variant-numeric:tabular-nums}
-#n{pointer-events:auto!important;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{position:fixed;inset:0;overscroll-behavior:none;touch-action:none}*{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent}#n{pointer-events:auto!important;touch-action:none}
 </style></head><body>
 <canvas id="c" aria-label="砍柴場景：按住舉起斧頭，放開劈下"></canvas>
 <div id="n"><b id="num">0</b>塊柴</div>
@@ -450,7 +450,7 @@ const mF=pass(NOISE+`uniform sampler2D tx,bl;uniform float t;uniform vec2 px;vec
  vec3 e=(texture2D(tx,vUv+vec2(px.x,0)).rgb+texture2D(tx,vUv-vec2(px.x,0)).rgb+texture2D(tx,vUv+vec2(0,px.y)).rgb+texture2D(tx,vUv-vec2(0,px.y)).rgb)*.25;c=max(c+(c-e)*.35,0.);
  c+=texture2D(bl,vUv).rgb*.42;c*=1.-dot(q,q)*.95;c=aces(c*1.22);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.03);
  c=mix(12.92*c,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));c+=(h1(gl_FragCoord.xy+fract(t)*91.)-.5)*.018;gl_FragColor=vec4(c,1.);}`,{tx:{value:rtD.texture},bl:{value:rtC.texture},t:wind,px});
-let scale=2,ease=1;
+let scale=2,ease=1,seen=0,miss=0,stay=false;
 function size(){const w=innerWidth,h=innerHeight;scale=Math.min(devicePixelRatio||1,1.75,Math.sqrt(2.0e6/(w*h)))*ease;const W=Math.max(2,Math.round(w*scale)),H=Math.max(2,Math.round(h*scale));gl.setPixelRatio(1);gl.setSize(W,H,false);cam.aspect=w/h;
   cam.fov=Math.max(52,2*Math.atan(Math.tan(.36)/cam.aspect)*57.3);cam.updateProjectionMatrix();rtS.setSize(W,H);rtA.setSize(W>>1,H>>1);rtD.setSize(W,H);rtB.setSize(W>>2,H>>2);rtC.setSize(W>>2,H>>2);px.value.set(1/W,1/H);
   const t=Math.tan(cam.fov/2/57.29578);mAO.uniforms.tn.value.set(t*cam.aspect,t);dustM.uniforms.k.value=H/700}
@@ -460,9 +460,10 @@ addEventListener('resize',size);size();next();step(.016);render();
 let last=performance.now(),slow=0,fast=0;
 function loop(t){if(window.__hold)return;requestAnimationFrame(loop);const d=t-last;last=t;
   /* lower the resolution on machines that cannot keep up */
-  if(d<200){slow=mix(slow,d,.04);if(++fast>50&&slow>23&&ease>.55){ease*=.85;fast=0;size()}}
+  if(d<200){slow=mix(slow,d,.04);if(!stay&&++fast>50&&slow>23&&ease>.55){if(seen&&slow>seen*.94&&++miss>1){stay=true;ease=1}else ease*=.85;seen=slow;fast=0;size()}}
   step(clamp(d/1000,0,.05));render()}
 window.chop={ac:()=>AC,out:()=>master,turn:a=>{yawT+=a},yaw:()=>yaw,step,render,A,ptr,state:()=>({ready,s:A.s,count,moving:moving.length,stand:cur&&+(cur.a/cur.a0).toFixed(2),piles:piles.map(k=>[k.all.length,+Math.max(...k.h).toFixed(2)]),y:[...bodies].map(b=>b.mesh.position.toArray().map(v=>+v.toFixed(2)))}),cam,scene};
+/* a finger held on the screen is a press, never a text selection */document.addEventListener('touchstart',e=>{if(!e.target.closest?.('button'))e.preventDefault()},{passive:false});for(const t of['selectstart','contextmenu','gesturestart','dblclick'])document.addEventListener(t,e=>e.preventDefault());for(const t of['touchend','pointerup'])document.addEventListener(t,()=>audio());
 $('load').classList.add('off');requestAnimationFrame(loop);
 }catch(e){fail(e)}
 </script></body></html>

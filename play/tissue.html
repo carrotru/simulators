@@ -11,7 +11,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #load.off{opacity:0;pointer-events:none}
 #n{position:fixed;left:22px;bottom:18px;pointer-events:none;text-shadow:0 1px 8px #000,0 0 2px #000;font-size:16px}
 #n b{display:inline-block;font-size:32px;font-weight:600;margin-right:5px;font-variant-numeric:tabular-nums}
-#n{pointer-events:auto!important;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{position:fixed;inset:0;overscroll-behavior:none;touch-action:none}*{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent}#n{pointer-events:auto!important;touch-action:none}
 </style></head><body>
 <canvas id="c" aria-label="抽衛生紙"></canvas><div id="n"><b id="num">0</b>張</div>
 <div id="load"><h1>抽衛生紙</h1><p id="msg"></p></div>
@@ -149,20 +149,24 @@ const BX=.98,BYH=.40,BZ=.50,SX=.30,SZ=.055;{const pr=document.createElement('can
 /* ---- tissue: a real sheet of springs ---- */
 const tisT=bake(1024,`void surf(vec2 u,out vec3 c,out float h,out float r,out float m){float f=fbm(u*60.,vec2(60)),g=fbm(u*7.,vec2(7)),s=vn(u*vec2(330,90),vec2(330,90));vec2 e=min(u,1.-u);float b=min(e.x,e.y);vec2 p=u*56.;float dt=length(fract(p)-.5);float em=smoothstep(.30,.18,dt)*smoothstep(.075,.070,b)*smoothstep(.030,.035,b);c=vec3(.985,.985,.975)*(.97+.05*g)-.035*em;h=f*.45+s*.30-em*.9+g*.2;r=.96;m=0.;}`,1.6);
 const tisM=M(tisT,{side:T.DoubleSide,envMapIntensity:.95});tisM.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`/* thin paper lets the window through */{float nl=-dot(normal,directionalLights[0].direction);outgoingLight+=diffuseColor.rgb*directionalLights[0].color*max(nl,0.)*.075+diffuseColor.rgb*vec3(.115,.112,.105);}\n#include <opaque_fragment>`)};
-const N=25,SZE=.94,DS=SZE/(N-1),tIdx=(()=>{const I=[];for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){const a=j*N+i;(i+j)%2?I.push(a,a+N,a+1,a+1,a+N,a+N+1):I.push(a,a+N,a+N+1,a,a+N+1,a+1)}return I})();
+const N=13,SZE=.94,DS=SZE/(N-1),FN=N*2-1,tIdx=(()=>{const I=[];for(let j=0;j<FN-1;j++)for(let i=0;i<FN-1;i++){const a=j*FN+i;(i+j)%2?I.push(a,a+FN,a+1,a+1,a+FN,a+FN+1):I.push(a,a+FN,a+FN+1,a,a+FN+1,a+1)}return I})();
 /* links: along, across, diagonal, and a soft bend */const LK=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=j*N+i;if(i<N-1)LK.push([a,a+1,DS,1]);if(j<N-1)LK.push([a,a+N,DS,1]);if(i<N-1&&j<N-1){LK.push([a,a+N+1,DS*1.414,.55],[a+1,a+N,DS*1.414,.55])}if(i<N-2)LK.push([a,a+2,DS*2,.10]);if(j<N-2)LK.push([a,a+N*2,DS*2,.10])}
 const TOP=BYH+.006,MID=N>>1;
-function mkSheet(){const s={x:new Float32Array(N*N*3),o:new Float32Array(N*N*3),L:0,free:false,t:0,sd:rnd(99),G:new T.BufferGeometry(),still:0};s.G.setAttribute('position',new T.BufferAttribute(new Float32Array(N*N*3),3));const u=new Float32Array(N*N*2);for(let i=0;i<N*N;i++){u[i*2]=(i%N)/(N-1);u[i*2+1]=(i/N|0)/(N-1)}s.G.setAttribute('uv',new T.BufferAttribute(u,2));s.G.setIndex(tIdx);s.m=new T.Mesh(s.G,tisM);s.m.castShadow=s.m.receiveShadow=true;s.m.frustumCulled=false;scene.add(s.m);s.L=.02;s.tip=V(0,TOP+.02,0);for(let i=0;i<N*N;i++)slot(s,i);s.o.set(s.x);return s}
+function mkSheet(){const s={x:new Float32Array(N*N*3),o:new Float32Array(N*N*3),L:0,free:false,t:0,sd:rnd(99),G:new T.BufferGeometry(),still:0};s.G.setAttribute('position',new T.BufferAttribute(new Float32Array(FN*FN*3),3));const u=new Float32Array(FN*FN*2);for(let i=0;i<FN*FN;i++){u[i*2]=(i%FN)/(FN-1);u[i*2+1]=(i/FN|0)/(FN-1)}s.G.setAttribute('uv',new T.BufferAttribute(u,2));s.G.setIndex(tIdx);s.m=new T.Mesh(s.G,tisM);s.m.castShadow=s.m.receiveShadow=true;s.m.frustumCulled=false;scene.add(s.m);s.L=.02;s.tip=V(0,TOP+.02,0);for(let i=0;i<N*N;i++)slot(s,i);s.o.set(s.x);return s}
 /* a point still in the box waits, gathered, at the slit */
 function slot(s,i){const c=i%N,r=i/N|0,k=(c-MID)/MID,d=Math.max(0,r*DS-s.L);s.x[i*3]=k*SX*.80+.006*noise(c*2.1,s.sd);s.x[i*3+1]=TOP-.004-Math.min(.12,d*.5);s.x[i*3+2]=SZ*.30*Math.sin(c*2.4+s.sd)+.004*noise(c,r)}
 const boxes=[[0,BYH/2,0,BX/2+.012,BYH/2+.006,BZ/2+.012],[-1.35,.165,-.62,.17,.17,.17],[1.40,.115,-.80,.42,.118,.52]];
 function sim_(s,dt){const x=s.x,o=s.o,g=-9.8*dt*dt*(s.free?.42:.55),w=clock.value;
-  for(let i=0;i<N*N;i++){const r=i/N|0;if(!s.free&&r*DS>s.L-.004){slot(s,i);o[i*3]=x[i*3];o[i*3+1]=x[i*3+1];o[i*3+2]=x[i*3+2];continue}const k=i*3,dr=s.free?.984:.955;const vx=(x[k]-o[k])*dr,vy=(x[k+1]-o[k+1])*dr,vz=(x[k+2]-o[k+2])*dr;o[k]=x[k];o[k+1]=x[k+1];o[k+2]=x[k+2];const n=s.free?dt*dt*2.4:dt*dt*.6;x[k]+=vx+noise(x[k]*2.4+s.sd,x[k+1]*2.4,w*.9)*n;if(s.free&&x[k+1]<1.15&&Math.abs(x[k])<.74&&Math.abs(x[k+2])<.50){/* slides off the box instead of burying it */const q=dt*dt*5.5;x[k]+=(s.sd%1>.5?1:-1)*q;x[k+2]+=Math.sign(x[k+2]||1)*q*.35}x[k+1]+=vy+g;x[k+2]+=vz+noise(x[k]*2.4,x[k+2]*2.4+s.sd,w*.9+7)*n}
-  const pin=!s.free&&s.grab||s.held;for(let it=0;it<13;it++){for(const[a,b,L,q]of LK){const A=a*3,B=b*3,dx=x[B]-x[A],dy=x[B+1]-x[A+1],dz=x[B+2]-x[A+2],d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-6;if(q<.2&&d>L)continue;let wa=1,wb=1;if(!s.free){if((a/N|0)*DS>s.L-.004)wa=0;if((b/N|0)*DS>s.L-.004)wb=0}if(wa+wb===0)continue;const f=(d-L)/d*q/(wa+wb);x[A]+=dx*f*wa;x[A+1]+=dy*f*wa;x[A+2]+=dz*f*wa;x[B]-=dx*f*wb;x[B+1]-=dy*f*wb;x[B+2]-=dz*f*wb}
-    /* pinched between two unseen fingertips */if(pin)for(let c=-1;c<=1;c++)for(let r=0;r<2;r++){const k=(r*N+MID+c)*3;x[k]=s.tip.x+c*DS*.45;x[k+1]=s.tip.y-r*DS*.8;x[k+2]=s.tip.z+(c?.012:0)}
-    if(it%4===0||it===12)for(let i=0;i<N*N;i++){const k=i*3;if(!s.free&&(i/N|0)*DS>s.L-.004)continue;const px_=x[k],py=x[k+1],pz=x[k+2];const onT=Math.abs(px_)<1.95&&pz>-1.30&&pz<1.0,fl=onT&&py>-.10?.007+s.lay:-1.478;if(py<fl){x[k+1]=fl;o[k]=mix(o[k],x[k],.65);o[k+2]=mix(o[k+2],x[k+2],.65);o[k+1]=fl}
+  for(let i=0;i<N*N;i++){const r=i/N|0;if(!s.free&&r*DS>s.L-.004){slot(s,i);o[i*3]=x[i*3];o[i*3+1]=x[i*3+1];o[i*3+2]=x[i*3+2];continue}const k=i*3,dr=s.free?.968:.912;const vx=(x[k]-o[k])*dr,vy=(x[k+1]-o[k+1])*dr,vz=(x[k+2]-o[k+2])*dr;o[k]=x[k];o[k+1]=x[k+1];o[k+2]=x[k+2];const n=s.free?dt*dt*2.4:dt*dt*.6;x[k]+=vx+Math.sin(x[k+1]*5.1+s.sd+w*2.1)*.6*n;if(s.free&&x[k+1]<1.15&&Math.abs(x[k])<.74&&Math.abs(x[k+2])<.50){/* slides off the box instead of burying it */const q=dt*dt*5.5;x[k]+=(s.sd%1>.5?1:-1)*q;x[k+2]+=Math.sign(x[k+2]||1)*q*.35}x[k+1]+=vy+g;x[k+2]+=vz+Math.sin(x[k]*4.3+s.sd*2.+w*1.7)*.6*n}
+  const pin=!s.free&&s.grab||s.held;for(let it=0;it<7;it++){for(const[a,b,L,q]of LK){const A=a*3,B=b*3,dx=x[B]-x[A],dy=x[B+1]-x[A+1],dz=x[B+2]-x[A+2],d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-6;if(q<.2&&d>L)continue;let wa=1,wb=1;if(!s.free){if((a/N|0)*DS>s.L-.004)wa=0;if((b/N|0)*DS>s.L-.004)wb=0}if(wa+wb===0)continue;const f=(d-L)/d*q/(wa+wb);x[A]+=dx*f*wa;x[A+1]+=dy*f*wa;x[A+2]+=dz*f*wa;x[B]-=dx*f*wb;x[B+1]-=dy*f*wb;x[B+2]-=dz*f*wb}
+    /* pinched between two unseen fingertips */if(pin)for(let c=-1;c<=1;c++){const k=(MID+c)*3;x[k]=s.tip.x+c*DS*.34;x[k+1]=s.tip.y-Math.abs(c)*DS*.22;x[k+2]=s.tip.z+(c?.016:0)}
+    if(it===3||it===6)for(let i=0;i<N*N;i++){const k=i*3;if(!s.free&&(i/N|0)*DS>s.L-.004)continue;const px_=x[k],py=x[k+1],pz=x[k+2];const onT=Math.abs(px_)<1.95&&pz>-1.30&&pz<1.0,fl=onT&&py>-.10?.007+s.lay:-1.478;if(py<fl){x[k+1]=fl;o[k]=mix(o[k],x[k],.65);o[k+2]=mix(o[k+2],x[k+2],.65);o[k+1]=fl}
       for(const b of boxes){const ax=px_-b[0],ay=x[k+1]-b[1],az=pz-b[2],ex=b[3]-Math.abs(ax),ey=b[4]-Math.abs(ay),ez=b[5]-Math.abs(az);if(ex>0&&ey>0&&ez>0){if(!s.free&&b===boxes[0]&&Math.abs(ax)<.34&&Math.abs(az)<.1)continue;if(ey<ex&&ey<ez){x[k+1]=b[1]+Math.sign(ay)*b[4];o[k]=mix(o[k],x[k],.4);o[k+2]=mix(o[k+2],x[k+2],.4)}else if(ex<ez)x[k]=b[0]+Math.sign(ax)*b[3];else x[k+2]=b[2]+Math.sign(az)*b[5]}}}}}
-const show=s=>{const p=s.G.attributes.position;p.array.set(s.x);p.needsUpdate=true;s.G.computeVertexNormals()};
+/* drawn at twice the detail it is worked out in: new points sit on a curve through their neighbours */
+const show=s=>{const p=s.G.attributes.position,d=p.array,x=s.x;for(let j=0;j<N;j++)for(let i=0;i<N;i++)for(let c=0;c<3;c++)d[(j*2*FN+i*2)*3+c]=x[(j*N+i)*3+c];
+  for(let j=0;j<FN;j+=2)for(let i=1;i<FN;i+=2){const a=j*FN+i,l=i>2?a-3:a-1,h=i<FN-3?a+3:a+1;for(let c=0;c<3;c++)d[a*3+c]=(d[(a-1)*3+c]+d[(a+1)*3+c])*.5625-(d[l*3+c]+d[h*3+c])*.0625}
+  for(let j=1;j<FN;j+=2)for(let i=0;i<FN;i++){const a=j*FN+i,l=j>2?a-3*FN:a-FN,h=j<FN-3?a+3*FN:a+FN;for(let c=0;c<3;c++)d[a*3+c]=(d[(a-FN)*3+c]+d[(a+FN)*3+c])*.5625-(d[l*3+c]+d[h*3+c])*.0625}
+  p.needsUpdate=true;s.G.computeVertexNormals()};
 
 /* ---- sound ---- */
 const fwip=()=>{if(!AC)return;const t=AC.currentTime,k=rnd(.9,1.15);nz(t,.13,'bandpass',1500*k,5200*k,.8,.42,.05);nz(t+.10,.05,'highpass',4200,3000,.6,.30);tone(t+.10,210*k,.05,.10,.7);nz(t+.12,.30,'highpass',5200,3800,.4,.05,.05)},rubT=rub('bandpass',3100,.7);
@@ -173,20 +177,21 @@ function next(){cur=mkSheet();cur.lay=0;cur.rise=0;st='up';tm=0}
 const zone=r=>{const c=V(0,BYH+.16,0);return r.intersectsBox(new T.Box3(V(-.56,0,-.30),V(.56,BYH+.62,.30)))||r.distanceToPoint(c)<.3};
 function grabbed(){const n=V(0,0,1).applyAxisAngle(UP,yaw),h=castRay().intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(n,V(0,.8,0)),V());return h}
 function pullFree(){const s=cur;s.free=true;s.t=0;s.held=.0;s.grab=false;tally();fwip();shake=Math.max(shake,.10);
-  /* it leaves with the speed of the pull and a sideways throw */const a=rnd(-1,1)>0?1:-1,v=V(a*rnd(2.6,4.6),rnd(.9,1.8),rnd(-1.0,1.5)).applyAxisAngle(UP,yaw);const d=1/120;for(let i=0;i<N*N;i++){const k=i*3,f=1-.55*(i/N|0)/N;s.o[k]=s.x[k]-v.x*d*f;s.o[k+1]=s.x[k+1]-v.y*d*f;s.o[k+2]=s.x[k+2]-v.z*d*f}layN=(layN+1)%14;s.lay=layN*.0035;loose.push(s);next()}
+  /* it leaves with the speed of the pull and a sideways throw */const a=rnd(-1,1)>0?1:-1,v=V(a*rnd(2.6,4.6),rnd(.9,1.8),rnd(-1.0,1.5)).applyAxisAngle(UP,yaw);const d=1/60;for(let i=0;i<N*N;i++){const k=i*3,f=1-.55*(i/N|0)/N;s.o[k]=s.x[k]-v.x*d*f;s.o[k+1]=s.x[k+1]-v.y*d*f;s.o[k+2]=s.x[k+2]-v.z*d*f}layN=(layN+1)%14;s.lay=layN*.0035;loose.push(s);next()}
 function update(dt){tm+=dt;const s=cur,w=clock.value;
   if(st==='up'){/* the one behind it is drawn up a little way */const k=clamp(tm/.24),e=1-(1-k)*(1-k);s.L=mix(.03,.30,e);s.grab=true;s.tip.set(.02*Math.sin(s.sd),TOP+mix(.02,.235,e),.02*Math.cos(s.sd*2));if(k>=1){st='idle';s.t=0}}
   else if(st==='idle'){s.t+=dt;if(s.t>.12)s.grab=false;if(down&&!was){st='pull';tm=0;s.grab=true;hand.x=s.x[MID*3];hand.y=s.x[MID*3+1];hand.z=s.x[MID*3+2];s.pl=0}}
   else if(st==='pull'){/* follow the pointer, but always keep drawing upward */if(!s.go&&!down&&tm>.02)s.go=true;s.pl+=dt*(s.go?6.2:1.0+tm*2.2)*pace;const h=grabbed();const side=h&&!s.go?clamp(h.x,-.75,.75):(s.sx??=rnd(-.35,.35)),tz=h&&!s.go?clamp(h.z,-.5,.5):.12;const Y=Math.max(TOP+.25+s.pl*.95,h&&!s.go?Math.min(h.y,TOP+1.35):0);const k=1-Math.exp(-dt*(s.go?20:15));hand.x=mix(hand.x,side,k*.6);hand.z=mix(hand.z,tz,k*.5);hand.y=mix(hand.y,Y,k);s.tip.set(hand.x,hand.y,hand.z);
     const d=Math.hypot(hand.x,hand.y-TOP,hand.z);const oL=s.L;s.L=Math.max(s.L,Math.min(SZE+.03,d*1.01));rubT.v=clamp((s.L-oL)/dt/3)*.10;if(s.L>=SZE+.01){rubT.v=0;pullFree()}}
   if(st!=='pull')rubT.v=0;was=down;
-  acc=Math.min(acc+dt,.05);while(acc>=1/120){acc-=1/120;sim_(cur,1/120);for(const q of loose)sim_(q,1/120)}
-  show(cur);for(let i=loose.length;i--;){const q=loose[i];q.t+=dt;show(q);let m=0;for(let k=0;k<N*N*3;k+=9)m=Math.max(m,Math.abs(q.x[k]-q.o[k]));if((q.t>1.2&&m<.0007)||q.t>4.5||loose.length>3&&i===0&&q.t>1.4){loose.splice(i,1);heap.push(q)}}
-  /* a big drift of paper: the oldest sheets quietly go */while(heap.length>34){const q=heap.shift();gone.push(q);q.k=0}for(let i=gone.length;i--;){const q=gone[i];q.k+=dt/1.6;const c=q.c||(q.c=(()=>{const v=V();for(let k=0;k<N*N;k++)v.add(V(q.x[k*3],q.x[k*3+1],q.x[k*3+2]));return v.multiplyScalar(1/(N*N))})()),e=Math.max(.001,1-q.k);q.m.scale.setScalar(e);q.m.position.copy(c).multiplyScalar(1-e);q.m.position.y=c.y*(1-e)-.02*q.k;if(q.k>=1){gone.splice(i,1);scene.remove(q.m);q.G.dispose()}}}
+  acc=Math.min(acc+dt,.05);while(acc>=1/60){acc-=1/60;sim_(cur,1/60);for(const q of loose)sim_(q,1/60)}
+  show(cur);for(let i=loose.length;i--;){const q=loose[i];q.t+=dt;show(q);let m=0;for(let k=0;k<N*N*3;k+=6)m=Math.max(m,Math.abs(q.x[k]-q.o[k]));if((q.t>1.2&&m<.0016)||q.t>2.8||loose.length>2&&i===0&&q.t>.9){loose.splice(i,1);heap.push(q)}}
+  /* a big drift of paper: the oldest sheets quietly go */while(heap.length>24){const q=heap.shift();gone.push(q);q.k=0}for(let i=gone.length;i--;){const q=gone[i];q.k+=dt/1.6;const c=q.c||(q.c=(()=>{const v=V();for(let k=0;k<N*N;k++)v.add(V(q.x[k*3],q.x[k*3+1],q.x[k*3+2]));return v.multiplyScalar(1/(N*N))})()),e=Math.max(.001,1-q.k);q.m.scale.setScalar(e);q.m.position.copy(c).multiplyScalar(1-e);q.m.position.y=c.y*(1-e)-.02*q.k;if(q.k>=1){gone.splice(i,1);scene.remove(q.m);q.G.dispose()}}}
 const gone=[];let pace=1;
 const info=()=>({st,L:+cur.L.toFixed(2),loose:loose.length,heap:heap.length});
 next();
 
+const SMALL=matchMedia('(pointer:coarse)').matches,TAPS=SMALL?22:40;
 
 /* ---------- hands on: press the thing to work, drag beside it to look from another angle ---------- */
 const at=e=>{const x=e.clientX/innerWidth*2-1,y=1-e.clientY/innerHeight*2;ptr.dx+=x-ptr.x;ptr.dy+=y-ptr.y;ptr.x=x;ptr.y=y};
@@ -229,7 +234,7 @@ const mD=pass(LIN+IGN+`uniform sampler2D tx,ao;uniform vec2 px;uniform float mr,
  vec3 S(vec2 u){vec3 c=texture2D(tx,u).rgb;return any(isnan(c))?vec3(0.):clamp(c,0.,9.);}
  void main(){float z=lz(vUv),c=coc(z);float a=0.;for(int y=0;y<4;y++)for(int x=0;x<4;x++)a+=texture2D(ao,vUv+(vec2(x,y)-1.5)*px*2.).r;a/=16.;
  vec3 s=S(vUv)*mix(vec3(a*a*.7+.3*a,a*a,a*a)*1.,vec3(a),.4);float w=1.;
- if(c>.03){float j=ign(gl_FragCoord.xy)*6.283;for(int i=1;i<40;i++){float r=sqrt(float(i)/40.),t=float(i)*2.39996+j;vec2 u=vUv+vec2(cos(t),sin(t))*r*c*mr*vec2(px.y>0.?px.x/px.y:1.,1.);float k=coc(lz(u));float q=smoothstep(r*c-.12,r*c+.02,k);s+=S(u)*q;w+=q;}}
+ if(c>.03){float j=ign(gl_FragCoord.xy)*6.283;for(int i=1;i<${TAPS};i++){float r=sqrt(float(i)/${TAPS}.),t=float(i)*2.39996+j;vec2 u=vUv+vec2(cos(t),sin(t))*r*c*mr*vec2(px.y>0.?px.x/px.y:1.,1.);float k=coc(lz(u));float q=smoothstep(r*c-.12,r*c+.02,k);s+=S(u)*q;w+=q;}}
  gl_FragColor=vec4(s/w,1.);}`,{...D,tx:{value:rtS.texture},ao:{value:rtA.texture},px,mr:{value:SIM.mr||.012},FOC:{value:SIM.focus}});
 const mB=pass(`uniform sampler2D tx;uniform vec2 d;uniform float th;void main(){vec3 s=vec3(0);float w=0.;for(int i=-9;i<=9;i++){float k=exp(-float(i*i)/28.);vec3 c=texture2D(tx,vUv+d*float(i)).rgb;s+=max(c-th,0.)*k;w+=k;}gl_FragColor=vec4(s/w,1.);}`,{tx:{value:null},d:{value:new T.Vector2()},th:{value:0}});
 const mF=pass(NOISE+`uniform sampler2D tx,bl;uniform float t,EXPO;uniform vec2 px;vec3 aces(vec3 v){v=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*v;vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.4329510)+.238081;return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*(a/b),0.,1.);}
@@ -239,15 +244,16 @@ const mF=pass(NOISE+`uniform sampler2D tx,bl;uniform float t,EXPO;uniform vec2 p
  c=mix(12.92*c,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));c+=(h1(gl_FragCoord.xy+fract(t)*91.)-.5)*.018;gl_FragColor=vec4(c,1.);}`,{tx:{value:rtD.texture},bl:{value:rtC.texture},t:clock,EXPO:{value:SIM.exposure},px});
 
 /* a ceiling on the number of pixels keeps a large Retina window as smooth as a small one */
-let scale=2;const PIXELS=2.0e6;const fitScale=()=>Math.min(devicePixelRatio||1,1.75,Math.sqrt(PIXELS/(innerWidth*innerHeight)));let ease=1;
+let scale=2;const PIXELS=SMALL?1.35e6:2.0e6;let seen=0,miss=0,stay=false;const fitScale=()=>Math.min(devicePixelRatio||1,1.75,Math.sqrt(PIXELS/(innerWidth*innerHeight)));let ease=1;
 function size(){const w=innerWidth,h=innerHeight;scale=fitScale()*ease;const W=Math.max(2,Math.round(w*scale)),H=Math.max(2,Math.round(h*scale));gl.setPixelRatio(1);gl.setSize(W,H,false);cam.aspect=w/h;
   cam.fov=Math.max(SIM.fov,2*Math.atan(Math.tan(SIM.narrow)/cam.aspect)*57.3);cam.updateProjectionMatrix();rtS.setSize(W,H);rtA.setSize(W>>1,H>>1);rtD.setSize(W,H);rtB.setSize(W>>2,H>>2);rtC.setSize(W>>2,H>>2);px.value.set(1/W,1/H);const t=Math.tan(cam.fov/2/57.29578);mAO.uniforms.tn.value.set(t*cam.aspect,t)}
 function render(){gl.setRenderTarget(rtS);gl.render(scene,cam);run(mAO,rtA);run(mD,rtD);
   const u=mB.uniforms;u.tx.value=rtD.texture;u.th.value=1.1;u.d.value.set(px.value.x*4,0);run(mB,rtB);u.tx.value=rtB.texture;u.th.value=0;u.d.value.set(0,px.value.y*4);run(mB,rtC);run(mF,null)}
 addEventListener('resize',size);load();size();step(.016);render();
 let last=performance.now(),slow=0,n=0;
-function loop(t){if(window.__hold)return;requestAnimationFrame(loop);const d=t-last;last=t;if(d<200){slow=mix(slow,d,.05);if(++n>50&&slow>23&&ease>.55){ease*=.85;n=0;size()}}step(clamp(d/1000,0,.05));render()}
+function loop(t){if(window.__hold)return;requestAnimationFrame(loop);const d=t-last;last=t;if(d<200){slow=mix(slow,d,.05);if(!stay&&++n>50&&slow>23&&ease>.55){/* a screen held at 30 frames gains nothing from fewer pixels: go back to sharp */if(seen&&slow>seen*.94&&++miss>1){stay=true;ease=1}else ease*=.85;seen=slow;n=0;size()}}step(clamp(d/1000,0,.05));render()}
 window.sim={step,render,cam,scene,ptr,setDown:v=>down=v,yaw:()=>yaw,turn:a=>{yawT+=a},count:()=>count,ac:()=>AC,out:()=>master,info:()=>typeof info==='function'?info():0,gl};
+/* a finger held on the screen is a press, never a text selection */document.addEventListener('touchstart',e=>{if(!e.target.closest?.('button'))e.preventDefault()},{passive:false});for(const t of['selectstart','contextmenu','gesturestart','dblclick'])document.addEventListener(t,e=>e.preventDefault());for(const t of['touchend','pointerup'])document.addEventListener(t,()=>audio());
 $('load').classList.add('off');requestAnimationFrame(loop);
 
 }catch(e){console.error(e);$('msg').textContent='這個裝置無法顯示 3D 場景，請換用較新的瀏覽器再試。'}

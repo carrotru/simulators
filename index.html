@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><title>模擬器</title>
-<meta name="claude:search" content="A gallery of ten realistic 3D browser simulators: chopping wood, wiping plates, sewing, covering books, a wing chun dummy, beating a paper figure, giving injections, wiping foam off windows, pulling tissues, and stamping papers. Each opens from a picture. 砍柴、擦盤子、縫衣服、裝書套、木人樁、打小人、打針、擦玻璃、抽衛生紙、蓋章 解壓小遊戲。">
+<meta name="claude:search" content="A gallery of ten realistic 3D browser simulators: chopping wood, wiping plates, sewing, covering books, a wing chun dummy, beating a paper figure, giving injections, wiping foam off windows, pulling tissues, and stamping papers. Each opens from a picture. 砍柴、擦盤子、縫衣服、裝書套、打木樁、打小人、打針、擦玻璃、抽衛生紙、蓋章 解壓小遊戲。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark}
@@ -14,7 +14,7 @@ article:hover img{transform:scale(1.035)}
 h2{font-size:30px;line-height:1.1;font-weight:600;margin:0 auto 0 0}
 a:focus-visible,button:focus-visible{outline:3px solid #ffc56b;outline-offset:-3px}
 #stage{position:fixed;inset:0;background:#17140e;z-index:5}#stage[hidden]{display:none}
-#stage iframe{width:100%;height:100%;border:0;display:block}
+#stage,#stage *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}#stage iframe{width:100%;height:100%;border:0;display:block}
 #back{position:absolute;left:14px;top:14px;width:46px;height:46px;border:0;border-radius:50%;background:#0006;color:#f6efdf;display:grid;place-items:center;cursor:pointer}
 #back:hover{background:#000a}
 @media(max-width:480px){h2{font-size:24px}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -24,7 +24,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #ffc56b;outline-offset:-3
 <article><a class="pic" href="#plate" aria-label="玩擦盤子"><img src="img/plate.jpg" alt="擦盤子的實際畫面" width="1200" height="750"></a><div class="bar"><h2>擦盤子</h2></div></article>
 <article><a class="pic" href="#sew" aria-label="玩縫衣服"><img src="img/sew.jpg" alt="縫衣服的實際畫面" width="1200" height="750"></a><div class="bar"><h2>縫衣服</h2></div></article>
 <article><a class="pic" href="#book" aria-label="玩裝書套"><img src="img/book.jpg" alt="裝書套的實際畫面" width="1200" height="750"></a><div class="bar"><h2>裝書套</h2></div></article>
-<article><a class="pic" href="#dummy" aria-label="玩木人樁"><img src="img/dummy.jpg" alt="木人樁的實際畫面" width="1200" height="750"></a><div class="bar"><h2>木人樁</h2></div></article>
+<article><a class="pic" href="#dummy" aria-label="玩打木樁"><img src="img/dummy.jpg" alt="打木樁的實際畫面" width="1200" height="750"></a><div class="bar"><h2>打木樁</h2></div></article>
 <article><a class="pic" href="#foe" aria-label="玩打小人"><img src="img/foe.jpg" alt="打小人的實際畫面" width="1200" height="750"></a><div class="bar"><h2>打小人</h2></div></article>
 <article><a class="pic" href="#inject" aria-label="玩打針"><img src="img/inject.jpg" alt="打針的實際畫面" width="1200" height="750"></a><div class="bar"><h2>打針</h2></div></article>
 <article><a class="pic" href="#glass" aria-label="玩擦玻璃"><img src="img/glass.jpg" alt="擦玻璃的實際畫面" width="1200" height="750"></a><div class="bar"><h2>擦玻璃</h2></div></article>
@@ -35,7 +35,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #ffc56b;outline-offset:-3
 <script>{
 const stage=document.getElementById('stage'),GAMES=['chop','plate','sew','book','dummy','foe','inject','glass','tissue','stamp'];let from=null;
 /* the address picks what is open, so the phone's back button returns to the list; closing removes the game and frees the graphics chip */
-const show=()=>{const g=location.hash.slice(1),old=stage.querySelector('iframe');if(old)old.remove();const on=GAMES.includes(g);stage.hidden=!on;document.body.style.overflow=on?'hidden':'';
+const show=()=>{const g=location.hash.slice(1),old=stage.querySelector('iframe');if(old)old.remove();const on=GAMES.includes(g);stage.hidden=!on;document.body.style.overflow=on?'hidden':'';document.body.style.webkitUserSelect=document.body.style.userSelect=on?'none':'';getSelection()?.removeAllRanges();
  if(!on){from?.focus({preventScroll:true});from=null;return}
  const f=document.createElement('iframe');f.src='play/'+g+'.html';f.title='模擬器';f.allow='autoplay; fullscreen';f.onload=()=>f.focus();stage.prepend(f)};
 document.querySelector('main').addEventListener('click',e=>{from=e.target.closest('a')});
